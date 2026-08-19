@@ -5,6 +5,7 @@ import { Category } from "../entities/Category";
 import { Product } from "../entities/Product";
 import { PurchaseItem } from "../entities/PurchaseItem";
 import { Purchase } from "../entities/Purchase";
+import { StockMovement } from "../entities/StockMovement";
 
 export const AppDataSource = new DataSource({
     type: "postgres",
@@ -14,7 +15,7 @@ export const AppDataSource = new DataSource({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     
-    entities:[Category,Product,Purchase,PurchaseItem],
+    entities:[Category,Product,Purchase,PurchaseItem,StockMovement],
     migrations: ["dist/migrations/*.js"],
 
     synchronize: false,
