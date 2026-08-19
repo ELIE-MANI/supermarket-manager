@@ -2,6 +2,7 @@ import "reflect-metadata";
 import "dotenv/config";
 import {DataSource} from "typeorm";
 import { Category } from "../entities/Category";    
+import { Product } from "../entities/Product";
 
 export const AppDataSource = new DataSource({
     type: "postgres",
@@ -11,7 +12,7 @@ export const AppDataSource = new DataSource({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     
-    entities:[Category],
+    entities:[Category,Product],
     migrations: ["dist/migrations/*.js"],
 
     synchronize: false,
