@@ -3,6 +3,8 @@ import "dotenv/config";
 import {DataSource} from "typeorm";
 import { Category } from "../entities/Category";    
 import { Product } from "../entities/Product";
+import { PurchaseItem } from "../entities/PurchaseItem";
+import { Purchase } from "../entities/Purchase";
 
 export const AppDataSource = new DataSource({
     type: "postgres",
@@ -12,7 +14,7 @@ export const AppDataSource = new DataSource({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     
-    entities:[Category,Product],
+    entities:[Category,Product,Purchase,PurchaseItem],
     migrations: ["dist/migrations/*.js"],
 
     synchronize: false,
