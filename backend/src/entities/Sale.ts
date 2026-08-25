@@ -2,8 +2,12 @@ import {
     Column,
     CreateDateColumn,
     Entity,
+    JoinColumn,
+    ManyToOne,
     PrimaryGeneratedColumn,
 } from 'typeorm';
+
+import { Customer } from './Customer';
 
 export enum SalePaymentMethod{
     CASH =" CASH",
@@ -29,6 +33,12 @@ type:"numeric", precision: 12, scale: 2})
     @Column({type:"text", nullable:true})
     notes!: string | null;
 
+    @ManyToOne(() => Customer, {
+        nullable: false,
+        })
+    @JoinColumn({ name: "customer_id" })
+    customer!: Customer | null;
+    
     @CreateDateColumn({name:"created_at"})
     createdAt!: Date;
 

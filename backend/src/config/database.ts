@@ -8,6 +8,8 @@ import { Purchase } from "../entities/Purchase";
 import { StockMovement } from "../entities/StockMovement";
 import { SaleItem } from "../entities/SaleItem";
 import { Sale } from "../entities/Sale";
+import { CustomerPayment } from "../entities/CustomerPayment";
+import { Customer } from "../entities/Customer";
 
 export const AppDataSource = new DataSource({
     type: "postgres",
@@ -17,7 +19,16 @@ export const AppDataSource = new DataSource({
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     
-    entities:[Category,Product,Purchase,PurchaseItem,StockMovement,SaleItem,Sale],
+    entities:[Category,
+        Product,
+        Purchase,
+        PurchaseItem,
+        StockMovement,
+        SaleItem,
+        Sale,
+        CustomerPayment,
+        Customer
+    ],
     migrations: ["dist/migrations/*.js"],
 
     synchronize: false,
