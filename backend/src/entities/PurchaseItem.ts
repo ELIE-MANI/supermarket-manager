@@ -33,4 +33,11 @@ export class PurchaseItem {
 
     @Column({type: "numeric", precision: 12, scale: 2})
     unitCost!: string;
+
+    @Column({
+        type: "numeric",
+        precision: 12,
+        scale: 2,
+    })
+    totalCost!: string;
 }
