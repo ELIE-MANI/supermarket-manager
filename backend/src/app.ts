@@ -1,11 +1,13 @@
 import express from "express";
 import { AppDataSource } from "./config/database";
 import categoryRoutes from "./routes/category.routes";
+import productRoutes from "./routes/product.routes";
 
 const app = express();
 
 app.use(express.json());
 app.use("/api/categories", categoryRoutes);
+app.use("/api/products", productRoutes);
 
 const PORT = Number(process.env.PORT) || 5000;
 
