@@ -1,15 +1,13 @@
 import express from "express";
 import { AppDataSource } from "./config/database";
+import categoryRoutes from "./routes/category.routes";
 
 const app = express();
 
-const PORT = Number(process.env.PORT) || 5000;
+app.use(express.json());
+app.use("/api/categories", categoryRoutes);
 
-app.get("/", (_req, res) => {
-    res.json({
-        message:"Supermarket Manager API is running",
-    });
-});
+const PORT = Number(process.env.PORT) || 5000;
 
 AppDataSource.initialize()
 .then(() =>{

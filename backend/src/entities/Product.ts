@@ -15,10 +15,10 @@ export class Product {
     @PrimaryGeneratedColumn("uuid")
     id!: string;
 
-    @Column({length:150})
+    @Column({ type: "varchar", length: 150 })
     name!: string;
 
-    @Column({length:50, unique:true})
+    @Column({ type: "varchar", length: 50, unique: true })
     sku!: string;
 
     @Column({type: "varchar", length: 100, unique:true, nullable:true})
@@ -30,7 +30,7 @@ export class Product {
     @Column({type: "integer", default: 5})
     minimumStock!: number;
 
-    @Column({default: true})
+    @Column({type: "boolean", default: true})
     isActive!: boolean;
 
   @ManyToOne(() => Category, (category) => category.products, {
