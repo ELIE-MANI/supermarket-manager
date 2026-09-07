@@ -5,12 +5,12 @@ import {
     JoinColumn,
     ManyToOne,
     PrimaryGeneratedColumn,
-} from 'typeorm';
+} from "typeorm";
 
-import { Customer } from './Customer';
+import { Customer } from "./Customer";
 
-export enum SalePaymentMethod{
-    CASH =" CASH",
+export enum SalePaymentMethod {
+    CASH = "CASH",
     MTN_MOMO = "MTN_MOMO",
     CREDIT = "CREDIT",
 }
@@ -21,25 +21,38 @@ export class Sale {
     id!: string;
 
     @Column({
-type:"numeric", precision: 12, scale: 2})
- totalAmount!: string;
+        type: "numeric",
+        precision: 12,
+        scale: 2,
+    })
+    totalAmount!: string;
 
- @Column({type:"enum", enum: SalePaymentMethod,})
+    @Column({
+        type: "enum",
+        enum: SalePaymentMethod,
+    })
     paymentMethod!: SalePaymentMethod;
 
-    @Column({type:"timestamp", default: () => "CURRENT_TIMESTAMP"})
-    saleDate!: Date;
-
-    @Column({type:"text", nullable:true})
-    notes!: string | null;
-
     @ManyToOne(() => Customer, {
-        nullable: false,
-        })
+        nullable: true,
+    })
     @JoinColumn({ name: "customer_id" })
     customer!: Customer | null;
-    
-    @CreateDateColumn({name:"created_at"})
-    createdAt!: Date;
 
+    @Column({
+        type: "timestamp",
+        default: () => "CURRENT_TIMESTAMP",
+    })
+    saleDate!: Date;
+
+    @Column({
+        type: "text",
+        nullable: true,
+    })
+    notes!: string | null;
+
+    @CreateDateColumn({
+        name: "created_at",
+    })
+    createdAt!: Date;
 }
