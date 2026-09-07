@@ -25,12 +25,13 @@ export const createSale = async (
     }
     let totalAmount = 0;
     
-    const saleItemsData: Array<{
-        product: Product;
-        quantity: number;
-        unitPrice: string;
-        totalPrice: string;
-    }> = [];
+        const saleItemsData: Array<{
+            product: Product;
+            quantity: number;
+            unitCost: string;
+            unitPrice: string;
+            totalPrice: string;
+        }> = [];
 
     for (const item of input.items) {
         if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
@@ -81,12 +82,24 @@ export const createSale = async (
         
         totalAmount += totalPrice;
 
-        saleItemsData.push({
-            product,
-            quantity: item.quantity,
-            unitPrice: parsedUnitPrice.toFixed(2),
-            totalPrice: totalPrice.toFixed(2),
-        });
+   const parsedUnitCost = Number(product.buyingPrice);
+
+if (
+    Number.isNaN(parsedUnitCost) ||
+    parsedUnitCost < 0
+) {
+    throw new Error(
+        `Invalid buying price for ${product.name}`
+    );
+}
+
+saleItemsData.push({
+    product,
+    quantity: item.quantity,
+    unitCost: parsedUnitCost.toFixed(2),
+    unitPrice: parsedUnitPrice.toFixed(2),
+    totalPrice: totalPrice.toFixed(2),
+});
     }
 
     const sale = manager.create(Sale, {
@@ -98,10 +111,11 @@ export const createSale = async (
     const savedSale = await manager.save(Sale, sale);
 
     for(const itemData of saleItemsData){
-        const saleItem = manager.create(SaleItem, {
+       const saleItem = manager.create(SaleItem, {
             sale: savedSale,
             product: itemData.product,
             quantity: itemData.quantity,
+            unitCost: itemData.unitCost,
             unitPrice: itemData.unitPrice,
             totalPrice: itemData.totalPrice,
         });
