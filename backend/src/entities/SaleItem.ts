@@ -34,5 +34,5 @@ export class SaleItem {
     unitPrice!: string;
 
     @Column({type: "numeric", precision: 12, scale: 2})
-    unitCost!: string;
+    totalPrice!: string;
 }
