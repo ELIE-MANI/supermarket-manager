@@ -12,6 +12,7 @@ export const createSaleController = async(
     try {
        const {
         paymentMethod,
+        customerId,
         items,
         notes,
        } = req.body;
@@ -39,6 +40,7 @@ export const createSaleController = async(
 
       const saleInput: CreateSaleInput = {
         paymentMethod,
+        customerId,
         items,
         notes,
       };

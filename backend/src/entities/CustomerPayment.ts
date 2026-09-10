@@ -25,7 +25,7 @@ export class CustomerPayment {
         nullable: false,
         })
     @JoinColumn({ name: "customer_id" })
-    customer!: Customer | null;
+    customer!: Customer 
 
     @Column({type:"numeric", precision: 12, scale: 2})
     amount!: string;

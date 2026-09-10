@@ -3,6 +3,7 @@ import { Product } from "../entities/Product";
 import { Sale, SalePaymentMethod } from "../entities/Sale";
 import { SaleItem } from "../entities/SaleItem";
 import { StockMovement, StockMovementType } from "../entities/StockMovement";
+import { Customer } from "../entities/Customer";
 
 export interface CreateSaleItemInput {
     productId: string;
@@ -12,6 +13,7 @@ export interface CreateSaleItemInput {
 
 export interface CreateSaleInput {
     paymentMethod: SalePaymentMethod;
+    customerId?: string;
     items: CreateSaleItemInput[];
     notes?: string;
 }
@@ -23,6 +25,41 @@ export const createSale = async (
       if (!input.items || input.items.length === 0) {
         throw new Error("Sale must contain at least one item");
     }
+    let customer: Customer | null = null;
+
+if (input.paymentMethod === SalePaymentMethod.CREDIT) {
+    if (!input.customerId) {
+        throw new Error(
+            "Customer is required for credit sales"
+        );
+    }
+
+    customer = await manager.findOne(Customer, {
+        where: {
+            id: input.customerId,
+            isActive: true,
+        },
+    });
+
+    if (!customer) {
+        throw new Error(
+            "Customer not found or inactive"
+        );
+    }
+} else if (input.customerId) {
+    customer = await manager.findOne(Customer, {
+        where: {
+            id: input.customerId,
+            isActive: true,
+        },
+    });
+
+    if (!customer) {
+        throw new Error(
+            "Customer not found or inactive"
+        );
+    }
+}
     let totalAmount = 0;
     
         const saleItemsData: Array<{
@@ -33,6 +70,7 @@ export const createSale = async (
             totalPrice: string;
         }> = [];
 
+        
     for (const item of input.items) {
         if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
             throw new Error("Quantity must be a positive whole number");
@@ -54,6 +92,7 @@ export const createSale = async (
              * SALE = negative quantity
              */
 
+          
         const stockResult  = await manager
         .createQueryBuilder(StockMovement, "stock_movement")
         .select("COALESCE(SUM(stock_movement.quantity), 0)", "stock")
@@ -102,11 +141,12 @@ saleItemsData.push({
 });
     }
 
-    const sale = manager.create(Sale, {
-        totalAmount: totalAmount.toFixed(2),
-        paymentMethod: input.paymentMethod,
-        notes: input.notes ?? null,
-    });
+ const sale = manager.create(Sale, {
+    totalAmount: totalAmount.toFixed(2),
+    paymentMethod: input.paymentMethod,
+    customer,
+    notes: input.notes ?? null,
+});
 
     const savedSale = await manager.save(Sale, sale);
 
