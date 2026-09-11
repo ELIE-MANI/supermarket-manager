@@ -24,7 +24,10 @@ export interface CreateStockAdjustmentInput {
     notes?: string;
 }
 
-export const getStockSummary = async (): Promise<StockSummary[]> => {
+export const getStockSummary = async (
+    statusFilter?: StockSummary["status"]
+): Promise<StockSummary[]> => {    
+    
     const productRepository = AppDataSource.getRepository(Product);
 
     const products = await productRepository.find({
@@ -80,8 +83,14 @@ export const getStockSummary = async (): Promise<StockSummary[]> => {
             status,
         });
     }
+        if (statusFilter) {
+            return summaries.filter(
+                (summary) => summary.status === statusFilter
+            );
+        }
 
-    return summaries;
+        return summaries;
+
 };
 
 export const createStockAdjustment = async (
@@ -143,6 +152,7 @@ export const createStockAdjustment = async (
         );
     }
 
+
     const movement = stockMovementRepository.create({
         product,
         quantity:
@@ -157,4 +167,46 @@ export const createStockAdjustment = async (
     });
 
     return await stockMovementRepository.save(movement);
+};
+
+
+export const getStockHistory = async (productId: string) => {
+    const productRepository =
+        AppDataSource.getRepository(Product);
+
+    const product = await productRepository.findOne({
+        where: {
+            id: productId,
+        },
+    });
+
+    if (!product) {
+        throw new Error("Product not found");
+    }
+
+    const stockMovementRepository =
+        AppDataSource.getRepository(StockMovement);
+
+    const movements = await stockMovementRepository.find({
+        where: {
+            product: {
+                id: productId,
+            },
+        },
+        relations: {
+            product: true,
+        },
+        order: {
+            createdAt: "DESC",
+        },
+    });
+
+    return {
+        product: {
+            id: product.id,
+            name: product.name,
+            sku: product.sku,
+        },
+        movements,
+    };
 };
