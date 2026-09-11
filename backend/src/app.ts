@@ -7,6 +7,7 @@ import saleRoutes from "./routes/sale.routes";
 import customerRoutes from "./routes/customer.routes";
 import expenseRoutes from "./routes/expense.routes";
 import reportRoutes from "./routes/report.routes";
+import cashFlowRoutes from "./routes/cash-flow.routes";
 
 const app = express();
 
@@ -18,6 +19,7 @@ app.use("/api/sales", saleRoutes);
 app.use("/api/customers", customerRoutes);
 app.use("/api/expenses", expenseRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/cash-flow", cashFlowRoutes);
 
 const PORT = Number(process.env.PORT) || 5000;
 
