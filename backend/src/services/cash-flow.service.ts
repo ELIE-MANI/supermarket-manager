@@ -15,6 +15,14 @@ import {
     Expense,
     ExpensePaymentMethod,
 } from "../entities/Expense";
+import {
+    Loan,
+    LoanReceivingMethod,
+} from "../entities/Loan";
+import {
+    LoanPayment,
+    LoanPaymentMethod,
+} from "../entities/LoanPayment";
 
 export interface CashFlowSummary {
     period: {
@@ -22,25 +30,29 @@ export interface CashFlowSummary {
         endDate: string;
     };
 
-    cash: {
-        sales: string;
-        customerPayments: string;
-        purchases: string;
-        expenses: string;
-        totalIn: string;
-        totalOut: string;
-        netMovement: string;
-    };
+   cash: {
+    sales: string;
+    customerPayments: string;
+    loansReceived: string;
+    purchases: string;
+    expenses: string;
+    loanPayments: string;
+    totalIn: string;
+    totalOut: string;
+    netMovement: string;
+};
 
     mtnMomo: {
-        sales: string;
-        customerPayments: string;
-        purchases: string;
-        expenses: string;
-        totalIn: string;
-        totalOut: string;
-        netMovement: string;
-    };
+    sales: string;
+    customerPayments: string;
+    loansReceived: string;
+    purchases: string;
+    expenses: string;
+    loanPayments: string;
+    totalIn: string;
+    totalOut: string;
+    netMovement: string;
+};
 }
 
 export const getCashFlowSummary = async (
@@ -73,6 +85,10 @@ export const getCashFlowSummary = async (
         AppDataSource.getRepository(Purchase);
     const expenseRepository =
         AppDataSource.getRepository(Expense);
+    const loanRepository = AppDataSource.getRepository(Loan);
+
+    const loanPaymentRepository =
+        AppDataSource.getRepository(LoanPayment);
 
     const salesResult = await saleRepository
         .createQueryBuilder("sale")
@@ -300,6 +316,130 @@ export const getCashFlowSummary = async (
             )
             .getRawOne();
 
+   const cashLoansResult =
+    await loanRepository
+        .createQueryBuilder("loan")
+        .select(
+            `COALESCE(
+                SUM(CAST(loan.amount AS NUMERIC)),
+                0
+            )`,
+            "total"
+        )
+        .where(
+            "loan.paymentMethod = :paymentMethod",
+            {
+                paymentMethod:
+                    LoanReceivingMethod.CASH,
+            }
+        )
+        .andWhere(
+            "loan.loanDate >= :startDate",
+            {
+                startDate,
+            }
+        )
+        .andWhere(
+            "loan.loanDate <= :endDate",
+            {
+                endDate,
+            }
+        )
+        .getRawOne();
+
+const momoLoansResult =
+    await loanRepository
+        .createQueryBuilder("loan")
+        .select(
+            `COALESCE(
+                SUM(CAST(loan.amount AS NUMERIC)),
+                0
+            )`,
+            "total"
+        )
+        .where(
+            "loan.paymentMethod = :paymentMethod",
+            {
+                paymentMethod:
+                    LoanReceivingMethod.MTN_MOMO,
+            }
+        )
+        .andWhere(
+            "loan.loanDate >= :startDate",
+            {
+                startDate,
+            }
+        )
+        .andWhere(
+            "loan.loanDate <= :endDate",
+            {
+                endDate,
+            }
+        )
+        .getRawOne();
+
+        const cashLoanPaymentsResult =
+    await loanPaymentRepository
+        .createQueryBuilder("payment")
+        .select(
+            `COALESCE(
+                SUM(CAST(payment.amount AS NUMERIC)),
+                0
+            )`,
+            "total"
+        )
+        .where(
+            "payment.paymentMethod = :paymentMethod",
+            {
+                paymentMethod:
+                    LoanPaymentMethod.CASH,
+            }
+        )
+        .andWhere(
+            "payment.paymentDate >= :startDate",
+            {
+                startDate,
+            }
+        )
+        .andWhere(
+            "payment.paymentDate <= :endDate",
+            {
+                endDate,
+            }
+        )
+        .getRawOne();
+
+const momoLoanPaymentsResult =
+    await loanPaymentRepository
+        .createQueryBuilder("payment")
+        .select(
+            `COALESCE(
+                SUM(CAST(payment.amount AS NUMERIC)),
+                0
+            )`,
+            "total"
+        )
+        .where(
+            "payment.paymentMethod = :paymentMethod",
+            {
+                paymentMethod:
+                    LoanPaymentMethod.MTN_MOMO,
+            }
+        )
+        .andWhere(
+            "payment.paymentDate >= :startDate",
+            {
+                startDate,
+            }
+        )
+        .andWhere(
+            "payment.paymentDate <= :endDate",
+            {
+                endDate,
+            }
+        )
+        .getRawOne();
+
     const cashSales = Number(salesResult?.total ?? 0);
     const momoSales = Number(
         momoSalesResult?.total ?? 0
@@ -329,17 +469,40 @@ export const getCashFlowSummary = async (
         momoExpensesResult?.total ?? 0
     );
 
-    const cashTotalIn =
-        cashSales + cashCustomerPayments;
+    const cashLoansReceived = Number(
+    cashLoansResult?.total ?? 0
+);
+
+        const momoLoansReceived = Number(
+        momoLoansResult?.total ?? 0
+        );
+
+        const cashLoanPayments = Number(
+        cashLoanPaymentsResult?.total ?? 0
+        );
+
+        const momoLoanPayments = Number(
+        momoLoanPaymentsResult?.total ?? 0
+        );
+   const cashTotalIn =
+    cashSales +
+    cashCustomerPayments +
+    cashLoansReceived;
 
     const cashTotalOut =
-        cashPurchases + cashExpenses;
+    cashPurchases +
+    cashExpenses +
+    cashLoanPayments;
 
     const momoTotalIn =
-        momoSales + momoCustomerPayments;
+    momoSales +
+    momoCustomerPayments +
+    momoLoansReceived;
 
     const momoTotalOut =
-        momoPurchases + momoExpenses;
+    momoPurchases +
+    momoExpenses +
+    momoLoanPayments;
 
     return {
         period: {
@@ -347,12 +510,20 @@ export const getCashFlowSummary = async (
             endDate: endDateInput,
         },
 
-        cash: {
+      cash: {
             sales: cashSales.toFixed(2),
             customerPayments:
                 cashCustomerPayments.toFixed(2),
+
+            loansReceived:
+            cashLoansReceived.toFixed(2),
+
             purchases: cashPurchases.toFixed(2),
             expenses: cashExpenses.toFixed(2),
+
+            loanPayments:
+            cashLoanPayments.toFixed(2),
+
             totalIn: cashTotalIn.toFixed(2),
             totalOut: cashTotalOut.toFixed(2),
             netMovement: (
@@ -364,8 +535,16 @@ export const getCashFlowSummary = async (
             sales: momoSales.toFixed(2),
             customerPayments:
                 momoCustomerPayments.toFixed(2),
+
+            loansReceived:
+            momoLoansReceived.toFixed(2),
+
             purchases: momoPurchases.toFixed(2),
             expenses: momoExpenses.toFixed(2),
+
+            loanPayments:
+            momoLoanPayments.toFixed(2),
+
             totalIn: momoTotalIn.toFixed(2),
             totalOut: momoTotalOut.toFixed(2),
             netMovement: (
