@@ -2,6 +2,7 @@ import { AppDataSource } from "../config/database";
 import { Sale } from "../entities/Sale";
 import { SaleItem } from "../entities/SaleItem";
 import { Expense } from "../entities/Expense";
+import { validateReportDateRange } from "../utils/validation";
 
 export interface ReportSummary {
     period: {
@@ -26,16 +27,7 @@ export const getReportSummary = async (
     const startDate = new Date(`${startDateInput}T00:00:00.000`);
     const endDate = new Date(`${endDateInput}T23:59:59.999`);
 
-    if (
-        Number.isNaN(startDate.getTime()) ||
-        Number.isNaN(endDate.getTime())
-    ) {
-        throw new Error("Invalid start date or end date");
-    }
-
-    if (startDate > endDate) {
-        throw new Error("Start date cannot be after end date");
-    }
+    validateReportDateRange(startDateInput, endDateInput);
 
     const saleRepository = AppDataSource.getRepository(Sale);
     const saleItemRepository = AppDataSource.getRepository(SaleItem);

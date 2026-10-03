@@ -5,6 +5,7 @@ import {
     getStockSummaryController,
     getStockHistoryController,
 } from "../controllers/stock.controller";
+import { validateUuidParam } from "../utils/validate-uuid";
 
 const stockRoutes = Router();
 
@@ -21,6 +22,7 @@ stockRoutes.post(
 
 stockRoutes.get(
     "/:productId/history",
+    validateUuidParam("productId"),
     getStockHistoryController
 );
 

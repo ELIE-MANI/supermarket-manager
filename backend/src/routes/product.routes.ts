@@ -5,11 +5,14 @@ import {
     getProducts,
     getProductById,
 } from "../controllers/product.controller";
+import {validateUuidParam} from "../utils/validate-uuid";
 
 const router = Router();
 
 router.post("/", createProduct);
 router.get("/", getProducts);
-router.get("/:id", getProductById);
+router.get("/:id", 
+    validateUuidParam("id"),
+    getProductById);
 
 export default router;

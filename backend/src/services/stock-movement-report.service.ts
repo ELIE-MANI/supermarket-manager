@@ -6,6 +6,8 @@ import {
     StockMovementType,
 } from "../entities/StockMovement";
 
+import { validateReportDateRange } from "../utils/validation";
+
 export interface StockMovementProductReport {
     productId: string;
     productName: string;
@@ -41,17 +43,10 @@ export async function getStockMovementReport(
     startDate: string,
     endDate: string
 ): Promise<StockMovementReport> {
-    if (!startDate || !endDate) {
-        throw new Error(
-            "startDate and endDate are required"
-        );
-    }
-
-    if (startDate > endDate) {
-        throw new Error(
-            "startDate cannot be after endDate"
-        );
-    }
+validateReportDateRange(
+    startDate,
+    endDate
+);
 
     const start = new Date(
         `${startDate}T00:00:00`

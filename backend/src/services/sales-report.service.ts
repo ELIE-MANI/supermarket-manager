@@ -6,6 +6,8 @@ import {
 } from "../entities/Sale";
 
 import { SaleItem } from "../entities/SaleItem";
+import 
+{ validateReportDateRange } from "../utils/validation";
 
 export interface SalesReport {
     period: {
@@ -43,21 +45,10 @@ export async function getSalesReport(
         `${endDateInput}T23:59:59.999`
     );
 
-    if (
-        Number.isNaN(startDate.getTime()) ||
-        Number.isNaN(endDate.getTime())
-    ) {
-        throw new Error(
-            "Invalid start date or end date"
-        );
-    }
-
-    if (startDate > endDate) {
-        throw new Error(
-            "Start date cannot be after end date"
-        );
-    }
-
+  validateReportDateRange(
+    startDateInput,
+    endDateInput
+);
         const saleRepository =
         AppDataSource.getRepository(Sale);
 

@@ -5,6 +5,7 @@ import {
     Expense,
     ExpensePaymentMethod,
 } from "../entities/Expense";
+import {validateReportDateRange} from "../utils/validation";
 
 export interface ExpenseReport {
     period: {
@@ -47,20 +48,8 @@ export async function getExpenseReport(
         `${endDateInput}T23:59:59.999`
     );
 
-    if (
-        Number.isNaN(startDate.getTime()) ||
-        Number.isNaN(endDate.getTime())
-    ) {
-        throw new Error(
-            "Invalid start date or end date"
-        );
-    }
+    validateReportDateRange(startDateInput, endDateInput);
 
-    if (startDate > endDate) {
-        throw new Error(
-            "Start date cannot be after end date"
-        );
-    }
 
         const expenseRepository =
         AppDataSource.getRepository(Expense);

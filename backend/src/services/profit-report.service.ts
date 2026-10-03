@@ -4,6 +4,7 @@ import { AppDataSource } from "../config/database";
 import { Sale } from "../entities/Sale";
 import { SaleItem } from "../entities/SaleItem";
 import { Expense } from "../entities/Expense";
+import { validateReportDateRange } from "../utils/validation";
 
 export interface ProfitReport {
     period: {
@@ -32,17 +33,10 @@ export async function getProfitReport(
     startDate: string,
     endDate: string
 ): Promise<ProfitReport> {
-    if (!startDate || !endDate) {
-        throw new Error(
-            "startDate and endDate are required"
-        );
-    }
-
-    if (startDate > endDate) {
-        throw new Error(
-            "startDate cannot be after endDate"
-        );
-    }
+  validateReportDateRange(
+    startDate,
+    endDate
+);
 
     const start = new Date(`${startDate}T00:00:00`);
     const end = new Date(`${endDate}T23:59:59.999`);
