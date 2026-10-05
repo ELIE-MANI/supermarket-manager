@@ -43,6 +43,35 @@ function ProductsPage() {
         );
     }, [stock]);
 
+
+const inventorySummary = useMemo(() => {
+    const totalUnits = stock.reduce(
+        (total, item) => total + item.currentStock,
+        0
+    );
+
+    const totalStockValue = stock.reduce(
+        (total, item) => total + item.stockValue,
+        0
+    );
+
+    const lowStockProducts = stock.filter(
+        (item) => item.status === "LOW_STOCK"
+    ).length;
+
+    const outOfStockProducts = stock.filter(
+        (item) => item.status === "OUT_OF_STOCK"
+    ).length;
+
+    return {
+        totalProducts: products.length,
+        totalUnits,
+        totalStockValue,
+        lowStockProducts,
+        outOfStockProducts,
+    };
+}, [products, stock]);
+
     const filteredProducts = useMemo(() => {
         const searchTerm = search.trim().toLowerCase();
 
@@ -111,6 +140,48 @@ function ProductsPage() {
                     Add Product
                 </button>
             </div>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <Card>
+        <p className="text-sm text-gray-500">
+            Total Products
+        </p>
+        <p className="mt-2 text-2xl font-bold text-gray-900">
+            {inventorySummary.totalProducts}
+        </p>
+    </Card>
+
+    <Card>
+        <p className="text-sm text-gray-500">
+            Total Units
+        </p>
+        <p className="mt-2 text-2xl font-bold text-gray-900">
+            {inventorySummary.totalUnits}
+        </p>
+    </Card>
+
+    <Card>
+        <p className="text-sm text-gray-500">
+            Stock Value
+        </p>
+        <p className="mt-2 text-2xl font-bold text-gray-900">
+            {formatRwf(inventorySummary.totalStockValue)}
+        </p>
+    </Card>
+
+    <Card>
+        <p className="text-sm text-gray-500">
+            Stock Alerts
+        </p>
+        <p className="mt-2 text-2xl font-bold text-gray-900">
+            {inventorySummary.lowStockProducts +
+                inventorySummary.outOfStockProducts}
+        </p>
+        <p className="mt-1 text-xs text-gray-500">
+            {inventorySummary.lowStockProducts} low stock ·{" "}
+            {inventorySummary.outOfStockProducts} out of stock
+        </p>
+    </Card>
+</div>
 
             <Card>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
