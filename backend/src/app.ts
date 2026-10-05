@@ -1,5 +1,6 @@
 import express from "express";
 import { AppDataSource } from "./config/database";
+import cors from "cors";
 import categoryRoutes from "./routes/category.routes";
 import productRoutes from "./routes/product.routes";
 import purchaseRoutes from "./routes/purchase.routes";
@@ -19,6 +20,12 @@ import debtReportRoutes from "./routes/debt-report.routes";
 import stockMovementReportRoutes from "./routes/stock-movement-report.routes";
 
 const app = express();
+
+app.use(
+    cors({
+        origin: "http://localhost:5173",
+    })
+);
 
 app.use(express.json());
 app.use("/api/categories", categoryRoutes);
