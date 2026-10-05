@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Package, Plus, Search } from "lucide-react";
-
+import AddProductModal from "../../components/products/AddProductModal";
 import Card from "../../components/ui/Card";
 import { getProducts, type Product } from "../../api/products.api";
 import { getStock, type StockItem } from "../../api/stock.api";
@@ -12,30 +12,31 @@ function ProductsPage() {
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [addProductOpen, setAddProductOpen] = useState(false);
 
-    useEffect(() => {
-        async function loadProducts() {
-            try {
-                setLoading(true);
-                setError("");
+async function loadProducts() {
+    try {
+        setLoading(true);
+        setError("");
 
-                const [productsData, stockData] = await Promise.all([
-                    getProducts(),
-                    getStock(),
-                ]);
+        const [productsData, stockData] = await Promise.all([
+            getProducts(),
+            getStock(),
+        ]);
 
-                setProducts(productsData);
-                setStock(stockData);
-            } catch (error) {
-                console.error(error);
-                setError("Failed to load products.");
-            } finally {
-                setLoading(false);
-            }
-        }
+        setProducts(productsData);
+        setStock(stockData);
+    } catch (error) {
+        console.error(error);
+        setError("Failed to load products.");
+    } finally {
+        setLoading(false);
+    }
+}
 
-        loadProducts();
-    }, []);
+useEffect(() => {
+    loadProducts();
+}, []);
 
     const stockByProductId = useMemo(() => {
         return new Map(
@@ -132,8 +133,9 @@ const inventorySummary = useMemo(() => {
                     </p>
                 </div>
 
-                <button
+               <button
                     type="button"
+                    onClick={() => setAddProductOpen(true)}
                     className="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800"
                 >
                     <Plus size={18} />
@@ -317,6 +319,11 @@ const inventorySummary = useMemo(() => {
                     )}
                 </div>
             </Card>
+            <AddProductModal
+            open={addProductOpen}
+            onClose={() => setAddProductOpen(false)}
+            onCreated={loadProducts}
+        />
         </div>
     );
 }

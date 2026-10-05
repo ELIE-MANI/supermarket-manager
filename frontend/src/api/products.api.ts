@@ -14,8 +14,29 @@ export interface Product {
     updatedAt: string;
 }
 
+export interface CreateProductInput {
+    name: string;
+    sku: string;
+    barcode?: string;
+    buyingPrice: number;
+    sellingPrice: number;
+    minimumStock?: number;
+    categoryId: string;
+}
+
 export async function getProducts(): Promise<Product[]> {
     const response = await apiClient.get<Product[]>("/products");
+
+    return response.data;
+}
+
+export async function createProduct(
+    input: CreateProductInput
+): Promise<Product> {
+    const response = await apiClient.post<Product>(
+        "/products",
+        input
+    );
 
     return response.data;
 }
