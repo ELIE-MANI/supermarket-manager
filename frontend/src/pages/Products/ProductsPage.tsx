@@ -1,0 +1,253 @@
+import { useEffect, useMemo, useState } from "react";
+import { Package, Plus, Search } from "lucide-react";
+
+import Card from "../../components/ui/Card";
+import { getProducts, type Product } from "../../api/products.api";
+import { getStock, type StockItem } from "../../api/stock.api";
+import { formatRwf } from "../../utils/format";
+
+function ProductsPage() {
+    const [products, setProducts] = useState<Product[]>([]);
+    const [stock, setStock] = useState<StockItem[]>([]);
+    const [search, setSearch] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        async function loadProducts() {
+            try {
+                setLoading(true);
+                setError("");
+
+                const [productsData, stockData] = await Promise.all([
+                    getProducts(),
+                    getStock(),
+                ]);
+
+                setProducts(productsData);
+                setStock(stockData);
+            } catch (error) {
+                console.error(error);
+                setError("Failed to load products.");
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadProducts();
+    }, []);
+
+    const stockByProductId = useMemo(() => {
+        return new Map(
+            stock.map((item) => [item.productId, item])
+        );
+    }, [stock]);
+
+    const filteredProducts = useMemo(() => {
+        const searchTerm = search.trim().toLowerCase();
+
+        if (!searchTerm) {
+            return products;
+        }
+
+        return products.filter((product) => {
+            return (
+                product.name.toLowerCase().includes(searchTerm) ||
+                product.sku.toLowerCase().includes(searchTerm) ||
+                product.barcode?.toLowerCase().includes(searchTerm)
+            );
+        });
+    }, [products, search]);
+
+    function getStatusClasses(status: StockItem["status"]) {
+        if (status === "OUT_OF_STOCK") {
+            return "bg-red-100 text-red-700";
+        }
+
+        if (status === "LOW_STOCK") {
+            return "bg-yellow-100 text-yellow-700";
+        }
+
+        return "bg-green-100 text-green-700";
+    }
+
+    if (loading) {
+        return (
+            <div className="flex min-h-75 items-center justify-center">
+                <p className="text-sm text-gray-500">
+                    Loading products...
+                </p>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <Card>
+                <p className="text-sm text-red-600">
+                    {error}
+                </p>
+            </Card>
+        );
+    }
+
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900">
+                        Products
+                    </h1>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Manage your products and monitor stock levels.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800"
+                >
+                    <Plus size={18} />
+                    Add Product
+                </button>
+            </div>
+
+            <Card>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h2 className="text-lg font-semibold text-gray-900">
+                            Product Inventory
+                        </h2>
+                        <p className="mt-1 text-sm text-gray-500">
+                            {products.length} product
+                            {products.length !== 1 ? "s" : ""} in your catalog.
+                        </p>
+                    </div>
+
+                    <div className="relative w-full sm:max-w-sm">
+                        <Search
+                            size={18}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                        />
+                        <input
+                            type="search"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Search products..."
+                            className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-gray-500"
+                        />
+                    </div>
+                </div>
+
+                <div className="mt-6 overflow-x-auto">
+                    {filteredProducts.length === 0 ? (
+                        <div className="py-10 text-center">
+                            <Package
+                                size={32}
+                                className="mx-auto text-gray-400"
+                            />
+                            <p className="mt-3 text-sm text-gray-500">
+                                No products found.
+                            </p>
+                        </div>
+                    ) : (
+                        <table className="w-full min-w-225 text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                                    <th className="px-3 py-3 font-medium">
+                                        Product
+                                    </th>
+                                    <th className="px-3 py-3 font-medium">
+                                        SKU
+                                    </th>
+                                    <th className="px-3 py-3 text-right font-medium">
+                                        Buying Price
+                                    </th>
+                                    <th className="px-3 py-3 text-right font-medium">
+                                        Selling Price
+                                    </th>
+                                    <th className="px-3 py-3 text-right font-medium">
+                                        Stock
+                                    </th>
+                                    <th className="px-3 py-3 font-medium">
+                                        Status
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {filteredProducts.map((product) => {
+                                    const stockItem =
+                                        stockByProductId.get(product.id);
+
+                                    return (
+                                        <tr
+                                            key={product.id}
+                                            className="border-b border-gray-100 last:border-0"
+                                        >
+                                            <td className="px-3 py-4">
+                                                <div>
+                                                    <p className="font-medium text-gray-900">
+                                                        {product.name}
+                                                    </p>
+                                                    {product.barcode && (
+                                                        <p className="mt-1 text-xs text-gray-500">
+                                                            Barcode:{" "}
+                                                            {product.barcode}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </td>
+
+                                            <td className="px-3 py-4 text-gray-600">
+                                                {product.sku}
+                                            </td>
+
+                                            <td className="px-3 py-4 text-right text-gray-700">
+                                                {formatRwf(
+                                                    product.buyingPrice
+                                                )}
+                                            </td>
+
+                                            <td className="px-3 py-4 text-right font-medium text-gray-900">
+                                                {formatRwf(
+                                                    product.sellingPrice
+                                                )}
+                                            </td>
+
+                                            <td className="px-3 py-4 text-right font-medium text-gray-900">
+                                                {stockItem?.currentStock ?? 0}
+                                            </td>
+
+                                            <td className="px-3 py-4">
+                                                {stockItem ? (
+                                                    <span
+                                                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClasses(
+                                                            stockItem.status
+                                                        )}`}
+                                                    >
+                                                        {stockItem.status
+                                                            .replaceAll(
+                                                                "_",
+                                                                " "
+                                                            )}
+                                                    </span>
+                                                ) : (
+                                                    <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+                                                        No Stock Data
+                                                    </span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            </Card>
+        </div>
+    );
+}
+
+export default ProductsPage;
