@@ -4,6 +4,7 @@ import {
     getStockSummary,
     getStockHistory,
 } from "../services/stock.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export const getStockSummaryController = async (
     req: Request,
@@ -38,10 +39,8 @@ export const getStockSummaryController = async (
 
         return res.status(200).json(stock);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to retrieve stock";
+        const message = getErrorMessage(error, "Failed to retrieve stock") ||
+            "An unexpected error occurred";
 
         return res.status(400).json({
             message,
@@ -58,10 +57,8 @@ export const createStockAdjustmentController = async (
 
         return res.status(201).json(adjustment);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to create stock adjustment";
+        const message = getErrorMessage(error, "Failed to create stock adjustment") ||
+            "An unexpected error occurred";
 
         return res.status(400).json({
             message,
@@ -82,12 +79,10 @@ export const getStockHistoryController = async (
 
         return res.status(200).json(history);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to retrieve stock history";
+        const message = getErrorMessage(error, "Failed to retrieve stock history") ||
+            "An unexpected error occurred";
 
-        return res.status(400).json({
+        return res.status(404).json({
             message,
         });
     }

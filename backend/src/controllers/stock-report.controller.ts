@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import {
     getStockReport,
 } from "../services/stock-report.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export async function getStockReportController(
     _req: Request,
@@ -13,10 +14,8 @@ export async function getStockReportController(
 
         return res.status(200).json(report);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to generate stock report";
+        const message = getErrorMessage(error, "Failed to generate stock report") ||
+            "An unexpected error occurred ";
 
         return res.status(500).json({
             message,

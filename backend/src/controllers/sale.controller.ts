@@ -4,6 +4,7 @@ import {
     CreateSaleInput,
 }  from "../services/sale.service";  
 import { SalePaymentMethod } from "../entities/Sale";
+import { getErrorMessage } from "../utils/api-error";
 
 export const createSaleController = async(
     req: Request,
@@ -56,8 +57,7 @@ export const createSaleController = async(
         console.error("Error creating sale:", error);
 
         return res.status(400).json({
-            message: error instanceof 
-            Error ? error.message : "Failed to create sale"
+            message: getErrorMessage(error, "Failed to create sale")
         });
     }
 }

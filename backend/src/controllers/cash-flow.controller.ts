@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { getCashFlowSummary } from "../services/cash-flow.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export const getCashFlowSummaryController = async (
     req: Request,
@@ -25,10 +26,7 @@ export const getCashFlowSummaryController = async (
 
         return res.status(200).json(summary);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to generate cash flow summary";
+        const message = getErrorMessage(error, "Failed to generate cash flow summary");
 
         return res.status(400).json({
             message,

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { getDashboardSummary } from "../services/dashboard.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export const getDashboardSummaryController = async (
     req: Request,
@@ -25,10 +26,7 @@ export const getDashboardSummaryController = async (
 
         return res.status(200).json(dashboard);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to generate dashboard summary";
+        const message = getErrorMessage(error, "Failed to generate dashboard summary");
 
         return res.status(400).json({
             message,

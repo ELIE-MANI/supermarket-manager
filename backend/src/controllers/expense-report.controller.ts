@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import {
     getExpenseReport,
 } from "../services/expense-report.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export async function getExpenseReportController(
     req: Request,
@@ -28,10 +29,7 @@ export async function getExpenseReportController(
 
         return res.status(200).json(report);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to generate expense report";
+        const message = getErrorMessage(error, "Failed to generate expense report");
 
         return res.status(400).json({
             message,

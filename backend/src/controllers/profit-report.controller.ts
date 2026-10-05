@@ -3,6 +3,7 @@ import { Request, Response } from "express";
 import {
     getProfitReport,
 } from "../services/profit-report.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export async function getProfitReportController(
     req: Request,
@@ -28,10 +29,7 @@ export async function getProfitReportController(
 
         return res.status(200).json(report);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to generate profit report";
+        const message = getErrorMessage(error, "Failed to generate profit report");
 
         return res.status(400).json({
             message,

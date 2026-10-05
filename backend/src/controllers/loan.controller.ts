@@ -6,6 +6,7 @@ import {
     getLoanById,
     recordLoanPayment,
 } from "../services/loan.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export async function createLoanController(
     req: Request,
@@ -19,10 +20,7 @@ export async function createLoanController(
             loan,
         });
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to create loan";
+        const message = getErrorMessage(error, "Failed to create loan");
 
         return res.status(400).json({
             message,
@@ -41,10 +39,7 @@ export async function getLoansController(
             loans,
         });
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to fetch loans";
+        const message = getErrorMessage(error, "Failed to fetch loans");
 
         return res.status(500).json({
             message,
@@ -61,10 +56,7 @@ export async function getLoanByIdController(
 
         return res.status(200).json(loan);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to fetch loan";
+        const message = getErrorMessage(error, "Failed to fetch loan");
 
         return res.status(404).json({
             message,
@@ -87,10 +79,7 @@ export async function createLoanPaymentController(
             payment,
         });
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to record loan payment";
+        const message = getErrorMessage(error, "Failed to record loan payment");
 
         return res.status(400).json({
             message,

@@ -8,6 +8,7 @@ import {
     createPurchase,
     CreatePurchaseInput,
 } from "../services/purchase.service";
+import { getErrorMessage } from "../utils/api-error";
 
 
 export const createPurchaseController = async(
@@ -53,10 +54,8 @@ export const createPurchaseController = async(
     } catch (error: any) {
         console.error("Error creating purchase:", error);
 
-        const message =
-        error instanceof Error ?
-         error.message 
-         : "Failed to create purchase";
+        const message = getErrorMessage(error, "Failed to create purchase") ||
+            "An unexpected error occurred";
 
         res.status(400).json({
             message,

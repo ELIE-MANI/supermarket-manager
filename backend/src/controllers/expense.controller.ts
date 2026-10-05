@@ -4,6 +4,7 @@ import {
     createExpense,
     getExpenses,
 } from "../services/expense.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export const createExpenseController = async (
     req: Request,
@@ -14,10 +15,7 @@ export const createExpenseController = async (
 
         return res.status(201).json(expense);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to create expense";
+        const message = getErrorMessage(error, "Failed to create expense");
 
         return res.status(400).json({
             message,
@@ -34,10 +32,7 @@ export const getExpensesController = async (
 
         return res.status(200).json(expenses);
     } catch (error) {
-        const message =
-            error instanceof Error
-                ? error.message
-                : "Failed to get expenses";
+        const message = getErrorMessage(error, "Failed to get expenses");
 
         return res.status(500).json({
             message,

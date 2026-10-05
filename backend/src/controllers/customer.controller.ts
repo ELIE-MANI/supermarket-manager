@@ -8,6 +8,7 @@ import {
     createCustomerPayment,
     getCustomerBalance,
 } from "../services/customer-payment.service";
+import { getErrorMessage } from "../utils/api-error";
 
 export const createCustomerController = async(
     req:Request,
@@ -24,8 +25,7 @@ export const createCustomerController = async(
         console.error("Error creating customer:", error);
 
         return res.status(400).json({
-            message: error instanceof 
-            Error ? error.message : "Failed to create customer"
+            message: getErrorMessage(error, "Failed to create customer")
         });
     }
 };
@@ -42,8 +42,7 @@ export const getCustomersController = async(
         console.error("Error fetching customers:", error);
 
         return res.status(500).json({
-            message: error instanceof 
-            Error ? error.message : "Failed to fetch customers"
+            message: getErrorMessage(error, "Failed to fetch customers")
         });
     }
 };
@@ -67,10 +66,7 @@ export const createCustomerPaymentController = async (
         );
 
         return res.status(400).json({
-            message:
-                error instanceof Error
-                    ? error.message
-                    : "Failed to record customer payment",
+            message: getErrorMessage(error, "Failed to record customer payment"),
         });
     }
 };
@@ -97,11 +93,8 @@ export const getCustomerBalanceController = async (
             error
         );
 
-        return res.status(400).json({
-            message:
-                error instanceof Error
-                    ? error.message
-                    : "Failed to get customer balance",
+        return res.status(404).json({
+            message: getErrorMessage(error, "Failed to get customer balance"),
         });
     }
 };
