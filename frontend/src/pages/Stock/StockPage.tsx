@@ -14,6 +14,7 @@ import Card from "../../components/ui/Card";
 import StatCard from "../../components/ui/StatCard";
 import { formatRwf } from "../../utils/format";
 import AdjustStockModal from "../../components/stock/AdjustStockModal";
+import StockHistoryModal from "../../components/stock/StockHistoryModal";
 
 type StockFilter =
     | "ALL"
@@ -29,6 +30,9 @@ function StockPage() {
     const [error, setError] = useState("");
     const [adjustStockOpen, setAdjustStockOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] =
+        useState<StockItem | null>(null);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [historyProduct, setHistoryProduct] =
         useState<StockItem | null>(null);
 
     async function loadStock() {
@@ -122,6 +126,11 @@ function StockPage() {
     function handleAdjustStock(product: StockItem) {
     setSelectedProduct(product);
     setAdjustStockOpen(true);
+}
+
+function handleViewHistory(product: StockItem) {
+    setHistoryProduct(product);
+    setHistoryOpen(true);
 }
 
     return (
@@ -247,109 +256,120 @@ function StockPage() {
                             Loading stock...
                         </p>
                     </div>
-                ) : (
-                    <div className="mt-5 overflow-x-auto">
-                        <table className="min-w-225 w-full">
-                            <thead>
-                                <tr className="border-b border-gray-200 text-left">
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        Product
-                                    </th>
+    ) : (
+        <div className="mt-5 overflow-x-auto">
+            <table className="min-w-225 w-full">
+                <thead>
+                    <tr className="border-b border-gray-200 text-left">
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Product
+                        </th>
 
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        SKU
-                                    </th>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            SKU
+                        </th>
 
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        Current Stock
-                                    </th>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Current Stock
+                        </th>
 
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        Minimum
-                                    </th>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Minimum
+                        </th>
 
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        Stock Value
-                                    </th>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Stock Value
+                        </th>
 
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        Status
-                                    </th>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Status
+                        </th>
 
-                                    <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                        Action
-                                    </th>
-                                </tr>
-                            </thead>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Action
+                        </th>
+                    </tr>
+                </thead>
 
-                            <tbody>
-                                {filteredStock.map((item) => (
-                                    <tr
-                                        key={item.productId}
-                                        className="border-b border-gray-100 last:border-0"
-                                    >
-                                        <td className="px-4 py-4">
-                                            <p className="font-medium text-gray-900">
-                                                {item.productName}
-                                            </p>
-                                        </td>
+                <tbody>
+                    {filteredStock.map((item) => (
+                        <tr
+                            key={item.productId}
+                            className="border-b border-gray-100 last:border-0"
+                        >
+                            <td className="px-4 py-4">
+                                <p className="font-medium text-gray-900">
+                                    {item.productName}
+                                </p>
+                            </td>
 
-                                        <td className="px-4 py-4 text-sm text-gray-600">
-                                            {item.sku}
-                                        </td>
+                            <td className="px-4 py-4 text-sm text-gray-600">
+                                {item.sku}
+                            </td>
 
-                                        <td className="px-4 py-4 text-sm font-medium text-gray-900">
-                                            {item.currentStock}
-                                        </td>
+                            <td className="px-4 py-4 text-sm font-medium text-gray-900">
+                                {item.currentStock}
+                            </td>
 
-                                        <td className="px-4 py-4 text-sm text-gray-600">
-                                            {item.minimumStock}
-                                        </td>
+                            <td className="px-4 py-4 text-sm text-gray-600">
+                                {item.minimumStock}
+                            </td>
 
-                                        <td className="px-4 py-4 text-sm text-gray-700">
-                                            {formatRwf(item.stockValue)}
-                                        </td>
+                            <td className="px-4 py-4 text-sm text-gray-700">
+                                {formatRwf(item.stockValue)}
+                            </td>
 
-                                        <td className="px-4 py-4">
-                                            <span
-                                                className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClasses(
-                                                    item.status
-                                                )}`}
-                                            >
-                                                {getStatusLabel(
-                                                    item.status
-                                                )}
-                                            </span>
-                                        </td>
+                            <td className="px-4 py-4">
+                                <span
+                                    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClasses(
+                                        item.status
+                                    )}`}
+                                >
+                                    {getStatusLabel(
+                                        item.status
+                                    )}
+                                </span>
+                            </td>
 
-                                        <td className="px-4 py-4">
-                                           <button
-                                        type="button"
-                                        onClick={() => handleAdjustStock(item)}
-                                        className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                                        >
-                                        Adjust Stock
-                                        </button>
-                                        </td>
-                                    </tr>
-                                ))}
+                            <td className="px-4 py-4">
 
-                                {filteredStock.length === 0 && (
-                                    <tr>
-                                        <td
-                                            colSpan={7}
-                                            className="px-4 py-12 text-center"
-                                        >
-                                            <p className="text-sm text-gray-500">
-                                                No stock items found.
-                                            </p>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => handleAdjustStock(item)}
+                            className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                            Adjust
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleViewHistory(item)}
+                            className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                            History
+                        </button>
                     </div>
-                )}
+                            </td>
+                        </tr>
+                    ))}
+
+                    {filteredStock.length === 0 && (
+                        <tr>
+                            <td
+                                colSpan={7}
+                                className="px-4 py-12 text-center"
+                            >
+                                <p className="text-sm text-gray-500">
+                                    No stock items found.
+                                </p>
+                            </td>
+                        </tr>
+                    )}
+                </tbody>
+            </table>
+        </div>
+    )}
             </Card>
             <AdjustStockModal
             open={adjustStockOpen}
@@ -359,6 +379,14 @@ function StockPage() {
                 setSelectedProduct(null);
             }}
             onAdjusted={loadStock}
+        />
+        <StockHistoryModal
+        open={historyOpen}
+        product={historyProduct}
+        onClose={() => {
+            setHistoryOpen(false);
+            setHistoryProduct(null);
+        }}
         />
         </div>
     );
