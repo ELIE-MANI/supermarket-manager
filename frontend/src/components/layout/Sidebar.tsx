@@ -3,6 +3,7 @@ import {
     CreditCard,
     FileText,
     LayoutDashboard,
+    Package,
     ShoppingCart,
     Truck,
     Users,
@@ -21,6 +22,11 @@ const navigation = [
         name: "Products",
         path: "/products",
         icon: Boxes,
+    },
+    {
+    name: "Stock",
+    path: "/stock",
+    icon: Package,
     },
     {
         name: "Sales",

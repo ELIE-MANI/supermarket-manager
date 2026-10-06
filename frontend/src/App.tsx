@@ -7,6 +7,7 @@ import {
 import AppLayout from "./components/layout/AppLayout";
 import DashboardPage from "./pages/Dashboard/DashboardPage";
 import ProductsPage from "./pages/Products/ProductsPage"; 
+import StockPage from "./pages/Stock/StockPage";
 
 function App() {
     return (
@@ -15,6 +16,7 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/products" element={<ProductsPage />} />
+          <Route path="/stock" element={<StockPage />} />
       </Route>
             </Routes>
         </BrowserRouter>
