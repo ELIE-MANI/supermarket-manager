@@ -28,6 +28,25 @@ export interface CreatePurchaseResponse {
     purchase: Purchase;
 }
 
+export interface PurchaseItemProduct {
+    id: string;
+    name: string;
+    sku: string;
+    barcode: string | null;
+}
+
+export interface PurchaseItem {
+    id: string;
+    product: PurchaseItemProduct;
+    quantity: number;
+    unitCost: number;
+    totalCost: number;
+}
+
+export interface PurchaseDetails extends Purchase {
+    items: PurchaseItem[];
+}
+
 export async function getPurchases(): Promise<Purchase[]> {
     const response = await apiClient.get<Purchase[]>("/purchases");
 
@@ -54,5 +73,25 @@ export async function createPurchase(
                 response.data.purchase.totalAmount
             ),
         },
+    };
+}
+
+
+export async function getPurchaseById(
+    purchaseId: string
+): Promise<PurchaseDetails> {
+    const response =
+        await apiClient.get<PurchaseDetails>(
+            `/purchases/${purchaseId}`
+        );
+
+    return {
+        ...response.data,
+        totalAmount: Number(response.data.totalAmount),
+        items: response.data.items.map((item) => ({
+            ...item,
+            unitCost: Number(item.unitCost),
+            totalCost: Number(item.totalCost),
+        })),
     };
 }

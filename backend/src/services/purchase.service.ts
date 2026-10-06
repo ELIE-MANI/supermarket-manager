@@ -126,4 +126,40 @@ export const getPurchases = async (
     });
 };
 
+export const getPurchaseById = async (
+    dataSource: DataSource,
+    purchaseId: string
+) => {
+    const purchaseRepository =
+        dataSource.getRepository(Purchase);
+
+    const purchase = await purchaseRepository.findOne({
+        where: {
+            id: purchaseId,
+        },
+    });
+
+    if (!purchase) {
+        throw new Error("Purchase not found");
+    }
+
+    const purchaseItemRepository =
+        dataSource.getRepository(PurchaseItem);
+
+    const items = await purchaseItemRepository.find({
+        where: {
+            purchase: {
+                id: purchaseId,
+            },
+        },
+        relations: {
+            product: true,
+        },
+    });
+
+    return {
+        ...purchase,
+        items,
+    };
+};
 

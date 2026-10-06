@@ -8,6 +8,7 @@ import {
     getPurchases,
     type Purchase,
 } from "../../api/purchases.api";
+import PurchaseDetailsModal from "./components/PurchaseDetailsModal";
 
 function PurchasesPage() {
     const [purchases, setPurchases] = useState<Purchase[]>([]);
@@ -15,8 +16,8 @@ function PurchasesPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [createModalOpen, setCreateModalOpen] = useState(false);
-    const [selectedPurchase, setSelectedPurchase] =
-        useState<Purchase | null>(null);
+    const [selectedPurchaseId, setSelectedPurchaseId] =
+    useState<string | null>(null);
 
     const loadPurchases = async () => {
         try {
@@ -115,9 +116,11 @@ function PurchasesPage() {
                     </p>
                 ) : (
                     <PurchasesTable
-                        purchases={filteredPurchases}
-                        onView={setSelectedPurchase}
-                    />
+                purchases={filteredPurchases}
+                onView={(purchase) =>
+                    setSelectedPurchaseId(purchase.id)
+                }
+            />
                 )}
             </Card>
 
@@ -129,12 +132,11 @@ function PurchasesPage() {
                 onCreated={loadPurchases}
             />
 
-            {selectedPurchase && (
-                <div>
-                    {/* Purchase details will be added next */}
+           <PurchaseDetailsModal
+            purchaseId={selectedPurchaseId}
+            onClose={() => setSelectedPurchaseId(null)}
+        />
                 </div>
-            )}
-        </div>
     );
 }
 
