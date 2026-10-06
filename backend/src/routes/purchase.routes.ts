@@ -1,11 +1,14 @@
-import {Router} from "express";
+import { Router } from "express";
 
-import {createPurchaseController} from "../controllers/purchase.controller";
-import {validateBodyUuid} from "../middleware/validate-body-uuid";
+import {
+    createPurchaseController,
+    getPurchasesController,
+} from "../controllers/purchase.controller";
+
 const router = Router();
 
-router.post("/", 
-    validateBodyUuid("customerId"),
-    createPurchaseController);
+router.get("/", getPurchasesController);
 
-export default router
+router.post("/", createPurchaseController);
+
+export default router;

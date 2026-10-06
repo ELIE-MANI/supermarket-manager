@@ -113,7 +113,17 @@ export const createPurchase = async (
     return savedPurchase
         });
     };
-    
 
+export const getPurchases = async (
+    dataSource: DataSource
+) => {
+    const purchaseRepository = dataSource.getRepository(Purchase);
+
+    return purchaseRepository.find({
+        order: {
+            purchaseDate: "DESC",
+        },
+    });
+};
 
 

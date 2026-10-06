@@ -7,6 +7,7 @@ import {
 import {
     createPurchase,
     CreatePurchaseInput,
+    getPurchases,
 } from "../services/purchase.service";
 import { getErrorMessage } from "../utils/api-error";
 
@@ -58,6 +59,29 @@ export const createPurchaseController = async(
             "An unexpected error occurred";
 
         res.status(400).json({
+            message,
+        });
+    }
+};
+
+export const getPurchasesController = async (
+    req: Request,
+    res: Response
+): Promise<void> => {
+    try {
+        const purchases = await getPurchases(AppDataSource);
+
+        res.status(200).json(purchases);
+    } catch (error) {
+        console.error("Error retrieving purchases:", error);
+
+        const message =
+            getErrorMessage(
+                error,
+                "Failed to retrieve purchases"
+            ) || "An unexpected error occurred";
+
+        res.status(500).json({
             message,
         });
     }
