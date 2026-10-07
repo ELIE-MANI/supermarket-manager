@@ -9,6 +9,7 @@ import DashboardPage from "./pages/Dashboard/DashboardPage";
 import ProductsPage from "./pages/Products/ProductsPage"; 
 import StockPage from "./pages/Stock/StockPage";
 import PurchasesPage from "./pages/Purchases/PurchasesPage";
+import SalesPage from "./pages/Sales/SalesPage";
 
 function App() {
     return (
@@ -19,6 +20,7 @@ function App() {
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/stock" element={<StockPage />} />
           <Route path="/purchases" element={<PurchasesPage />} />
+          <Route path="/sales" element={<SalesPage />} />
       </Route>
             </Routes>
         </BrowserRouter>

@@ -176,3 +176,14 @@ saleItemsData.push({
     });
 
 }
+
+export const getSales = async () => {
+    return AppDataSource.getRepository(Sale).find({
+        relations: {
+            customer: true,
+        },
+        order: {
+            saleDate: "DESC",
+        },
+    });
+};
