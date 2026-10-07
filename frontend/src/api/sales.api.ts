@@ -41,6 +41,28 @@ export interface CreateSaleResponse {
     sale: Sale;
 }
 
+export interface SaleItemProduct {
+    id: string;
+    name: string;
+    sku: string;
+}
+
+export interface SaleItem {
+    id: string;
+    product: SaleItemProduct;
+    quantity: number;
+    unitCost: number;
+    unitPrice: number;
+    totalPrice: number;
+    totalCost: number;
+    grossProfit: number;
+}
+
+export interface SaleDetails extends Sale {
+    items: SaleItem[];
+    totalCost: number;
+    grossProfit: number;
+}
 export async function createSale(
     input: CreateSaleInput
 ): Promise<CreateSaleResponse> {
@@ -69,4 +91,34 @@ export async function getSales(): Promise<Sale[]> {
         ...sale,
         totalAmount: Number(sale.totalAmount),
     }));
+}
+
+export async function getSaleById(
+    saleId: string
+): Promise<SaleDetails> {
+    const response =
+        await apiClient.get<SaleDetails>(
+            `/sales/${saleId}`
+        );
+
+    return {
+        ...response.data,
+        totalAmount: Number(
+            response.data.totalAmount
+        ),
+        totalCost: Number(
+            response.data.totalCost
+        ),
+        grossProfit: Number(
+            response.data.grossProfit
+        ),
+        items: response.data.items.map((item) => ({
+            ...item,
+            unitCost: Number(item.unitCost),
+            unitPrice: Number(item.unitPrice),
+            totalPrice: Number(item.totalPrice),
+            totalCost: Number(item.totalCost),
+            grossProfit: Number(item.grossProfit),
+        })),
+    };
 }

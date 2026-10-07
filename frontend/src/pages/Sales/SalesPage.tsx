@@ -4,6 +4,7 @@ import { Plus, Search } from "lucide-react";
 import Card from "../../components/ui/Card";
 import SalesTable from "./components/SalesTable";
 import CreateSaleModal from "./components/CreateSaleModal";
+import SaleDetailsModal from "./components/SaleDetailsModal";
 
 import {
     getSales,
@@ -130,11 +131,10 @@ function SalesPage() {
             </Card>
 
             {/* Temporary view placeholder */}
-            {selectedSale && (
-                <div>
-                    {/* Sale details will be added later */}
-                </div>
-            )}
+            <SaleDetailsModal
+                saleId={selectedSale?.id ?? null}
+                onClose={() => setSelectedSale(null)}
+            />
                     <CreateSaleModal
             open={createSaleOpen}
             onClose={() => setCreateSaleOpen(false)}

@@ -187,3 +187,78 @@ export const getSales = async () => {
         },
     });
 };
+
+export const getSaleById = async (saleId: string) => {
+    const saleRepository =
+        AppDataSource.getRepository(Sale);
+
+    const sale = await saleRepository.findOne({
+        where: {
+            id: saleId,
+        },
+        relations: {
+            customer: true,
+        },
+    });
+
+    if (!sale) {
+        throw new Error("Sale not found");
+    }
+
+    const saleItemRepository =
+        AppDataSource.getRepository(SaleItem);
+
+    const items = await saleItemRepository.find({
+        where: {
+            sale: {
+                id: saleId,
+            },
+        },
+        relations: {
+            product: true,
+        },
+    });
+
+    const formattedItems = items.map((item) => {
+        const quantity = item.quantity;
+        const unitCost = Number(item.unitCost);
+        const unitPrice = Number(item.unitPrice);
+        const totalPrice = Number(item.totalPrice);
+
+        const totalCost = quantity * unitCost;
+        const grossProfit = totalPrice - totalCost;
+
+        return {
+            id: item.id,
+            product: {
+                id: item.product.id,
+                name: item.product.name,
+                sku: item.product.sku,
+            },
+            quantity,
+            unitCost,
+            unitPrice,
+            totalPrice,
+            totalCost,
+            grossProfit,
+        };
+    });
+
+    const totalCost = formattedItems.reduce(
+        (total, item) => total + item.totalCost,
+        0
+    );
+
+    const grossProfit = formattedItems.reduce(
+        (total, item) => total + item.grossProfit,
+        0
+    );
+
+    return {
+        ...sale,
+        totalAmount: Number(sale.totalAmount),
+        items: formattedItems,
+        totalCost,
+        grossProfit,
+    };
+};

@@ -3,6 +3,7 @@ import {
     createSale,
     CreateSaleInput,
     getSales,
+    getSaleById,
 }  from "../services/sale.service";  
 import { SalePaymentMethod } from "../entities/Sale";
 import { getErrorMessage } from "../utils/api-error";
@@ -99,6 +100,42 @@ export const getSalesController = async (
 
         res.status(500).json({
             message,
+        });
+    }
+};
+
+export const getSaleByIdController = async (
+    req: Request,
+    res: Response
+): Promise<void> => {
+    try {
+        const sale = await getSaleById(
+            req.params.id as string
+        );
+
+        res.status(200).json(sale);
+    } catch (error) {
+        console.error(
+            "Error retrieving sale:",
+            error
+        );
+
+        const message = getErrorMessage(
+            error,
+            "Failed to retrieve sale"
+        );
+
+        if (message === "Sale not found") {
+            res.status(404).json({
+                message,
+            });
+
+            return;
+        }
+
+        res.status(500).json({
+            message:
+                "An unexpected error occurred",
         });
     }
 };
