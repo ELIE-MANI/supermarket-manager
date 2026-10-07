@@ -2,11 +2,13 @@ import {Request, Response} from "express";
 
 import{createCustomer,
     getCustomers,
+    getCustomerById,
 } from "../services/customer.service"
 
 import {
     createCustomerPayment,
     getCustomerBalance,
+    getCustomerPayments,
 } from "../services/customer-payment.service";
 import { getErrorMessage } from "../utils/api-error";
 
@@ -96,5 +98,74 @@ export const getCustomerBalanceController = async (
         return res.status(404).json({
             message: getErrorMessage(error, "Failed to get customer balance"),
         });
+    }
+};
+
+export const getCustomerByIdController = async (
+    req: Request,
+    res: Response
+) => {
+    try {
+        const { id } = req.params;
+        const customerId = Array.isArray(id) ? id[0] : id;
+
+        if (!customerId) {
+            throw new Error("Customer id is required");
+        }
+
+        const customer = await getCustomerById(customerId);
+
+        return res.status(200).json({
+            customer,
+        });
+    } catch (error) {
+        console.error("Get customer by id error:", error);
+
+        const message = getErrorMessage(
+            error,
+            "Failed to fetch customer"
+        );
+
+        if (message === "Customer not found") {
+            return res.status(404).json({ message });
+        }
+
+        return res.status(500).json({ message });
+    }
+};
+
+export const getCustomerPaymentsController = async (
+    req: Request,
+    res: Response
+) => {
+    try {
+        const { id } = req.params;
+        const customerId = Array.isArray(id) ? id[0] : id;
+
+        if (!customerId) {
+            throw new Error("Customer id is required");
+        }
+
+        const payments = await getCustomerPayments(customerId);
+
+        return res.status(200).json({
+            payments,
+        });
+    } catch (error) {
+        console.error(
+            "Get customer payments error:",
+            error
+        );
+
+        const message = getErrorMessage(
+            error,
+            "Failed to fetch customer payments"
+        );
+
+        if (message === "Customer not found or inactive") {
+            return res.status(404).json({ message });
+        }
+
+        return res.status(500).json({ message });
     }
 };

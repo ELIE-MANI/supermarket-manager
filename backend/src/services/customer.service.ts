@@ -1,10 +1,10 @@
 import {AppDataSource} from "../config/database";
 import {Customer} from "../entities/Customer";
 
-export interface CreateCustomerInput{
-    name:string;
-    phone?:string;
-    note?:string;
+export interface CreateCustomerInput {
+    name: string;
+    phone?: string;
+    notes?: string;
 }
 
 export const createCustomer = async(
@@ -21,7 +21,7 @@ export const createCustomer = async(
     const customer  = customerRepository.create({
         name,
         phone: input.phone?.trim() || null,
-        notes: input.note?.trim() || null,
+        notes: input.notes?.trim() || null,
         isActive:true
     });
 
@@ -40,4 +40,24 @@ export const getCustomers = async (): Promise<Customer[]> =>{
             name:"ASC"
         }
     });
+};
+
+
+export const getCustomerById = async (
+    customerId: string
+): Promise<Customer> => {
+    const customerRepository = AppDataSource.getRepository(Customer);
+
+    const customer = await customerRepository.findOne({
+        where: {
+            id: customerId,
+            isActive: true,
+        },
+    });
+
+    if (!customer) {
+        throw new Error("Customer not found");
+    }
+
+    return customer;
 };

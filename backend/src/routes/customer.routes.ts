@@ -3,22 +3,49 @@ import {
     createCustomerController,
     getCustomersController,
     createCustomerPaymentController,
-    getCustomerBalanceController,
-} from "../controllers/customer.controller";
+            getCustomerBalanceController,
+            getCustomerByIdController,
+            getCustomerPaymentsController,
+        } from "../controllers/customer.controller";
 import { validateUuidParam } from "../utils/validate-uuid";
 import { validateBodyUuid } from "../middleware/validate-body-uuid";
 
 const customerRoutes = Router();
 
-customerRoutes.post("/", 
-    validateBodyUuid("customerId"),
-    createCustomerController);
-customerRoutes.get("/", getCustomersController);
-customerRoutes.post("/payments",
-validateBodyUuid("customerId", { required: true }),
-    createCustomerPaymentController);
-customerRoutes.get("/:id/balance", 
+customerRoutes.post(
+    "/",
+    createCustomerController
+);
+
+customerRoutes.get(
+    "/",
+    getCustomersController
+);
+
+customerRoutes.post(
+    "/payments",
+    validateBodyUuid("customerId", { required: true }),
+    createCustomerPaymentController
+);
+
+customerRoutes.get(
+    "/:id/payments",
     validateUuidParam("id"),
-    getCustomerBalanceController);
+    getCustomerPaymentsController
+)
+
+customerRoutes.get(
+    "/:id",
+    validateUuidParam("id"),
+    getCustomerByIdController
+);
+
+customerRoutes.get(
+    "/:id/balance",
+    validateUuidParam("id"),
+    getCustomerBalanceController
+);
+
+;
 
 export default customerRoutes;

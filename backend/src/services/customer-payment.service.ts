@@ -147,3 +147,38 @@ import { CustomerPayment,
             outstandingBalance.toFixed(2),
     };
 };
+
+export const getCustomerPayments = async (
+    customerId: string
+): Promise<CustomerPayment[]> => {
+    const customerRepository =
+        AppDataSource.getRepository(Customer);
+
+    const customer = await customerRepository.findOne({
+        where: {
+            id: customerId,
+            isActive: true,
+        },
+    });
+
+    if (!customer) {
+        throw new Error("Customer not found or inactive");
+    }
+
+    const paymentRepository =
+        AppDataSource.getRepository(CustomerPayment);
+
+    return paymentRepository.find({
+        where: {
+            customer: {
+                id: customerId,
+            },
+        },
+        relations: {
+            customer: true,
+        },
+        order: {
+            paymentDate: "DESC",
+        },
+    });
+};
