@@ -8,6 +8,8 @@ import {
 import CustomerDetailsModal from "./CustomerDetailsModal";
 import Card from "../../components/ui/Card";
 import RecordCustomerPaymentModal from "./RecordCustomerPaymentModal";
+import AddCustomerModal from "./AddCustomerModal";
+
 
 export default function CustomersPage() {
     const [customers, setCustomers] = useState<Customer[]>([]);
@@ -24,6 +26,9 @@ export default function CustomersPage() {
 
     const [customerDetailsKey, setCustomerDetailsKey] =
     useState(0);
+
+    const [addCustomerOpen, setAddCustomerOpen] =
+    useState(false);
 
     const loadCustomers = async () => {
         try {
@@ -75,6 +80,7 @@ export default function CustomersPage() {
                 <button
                     type="button"
                     className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+                   onClick={() => setAddCustomerOpen(true)}
                 >
                     <Plus size={18} />
                     Add Customer
@@ -201,6 +207,15 @@ export default function CustomersPage() {
         onSuccess={() => {
             setPaymentCustomer(null);
             setCustomerDetailsKey((value) => value + 1);
+        }}
+    />
+)}
+{addCustomerOpen && (
+    <AddCustomerModal
+        onClose={() => setAddCustomerOpen(false)}
+        onCreated={() => {
+            setAddCustomerOpen(false);
+            loadCustomers();
         }}
     />
 )}
