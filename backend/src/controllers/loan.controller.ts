@@ -5,6 +5,7 @@ import {
     getLoans,
     getLoanById,
     recordLoanPayment,
+    getLoanPayments,
 } from "../services/loan.service";
 import { getErrorMessage } from "../utils/api-error";
 
@@ -82,6 +83,36 @@ export async function createLoanPaymentController(
         const message = getErrorMessage(error, "Failed to record loan payment");
 
         return res.status(400).json({
+            message,
+        });
+    }
+}
+
+export async function getLoanPaymentsController(
+    req: Request,
+    res: Response
+) {
+    try {
+        const payments = await getLoanPayments(
+            req.params.id as string
+        );
+
+        return res.status(200).json({
+            payments,
+        });
+    } catch (error) {
+        const message = getErrorMessage(
+            error,
+            "Failed to fetch loan payments"
+        );
+
+        if (message === "Loan not found") {
+            return res.status(404).json({
+                message,
+            });
+        }
+
+        return res.status(500).json({
             message,
         });
     }

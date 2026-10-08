@@ -5,21 +5,28 @@ import {
     getLoansController,
     getLoanByIdController,
     createLoanPaymentController,
+    getLoanPaymentsController
 } from "../controllers/loan.controller";
+
 import { validateUuidParam } from "../utils/validate-uuid";
-import { validateBodyUuid } from "../middleware/validate-body-uuid";
 
 const loanRoutes = Router();
 
-loanRoutes.post("/", 
-    validateBodyUuid("customerId", { required: true }),
-    createLoanController);
+loanRoutes.post("/", createLoanController);
 
 loanRoutes.get("/", getLoansController);
 
-loanRoutes.get("/:id", 
+loanRoutes.get(
+    "/:id/payments",
     validateUuidParam("id"),
-    getLoanByIdController);
+    getLoanPaymentsController
+);
+
+loanRoutes.get(
+    "/:id",
+    validateUuidParam("id"),
+    getLoanByIdController
+);
 
 loanRoutes.post(
     "/payments",

@@ -207,3 +207,33 @@ export async function recordLoanPayment(
         };
     });
 }
+export async function getLoanPayments(
+    loanId: string
+) {
+    const loanRepository =
+        AppDataSource.getRepository(Loan);
+
+    const loan = await loanRepository.findOne({
+        where: {
+            id: loanId,
+        },
+    });
+
+    if (!loan) {
+        throw new Error("Loan not found");
+    }
+
+    const paymentRepository =
+        AppDataSource.getRepository(LoanPayment);
+
+    return paymentRepository.find({
+        where: {
+            loan: {
+                id: loanId,
+            },
+        },
+        order: {
+            paymentDate: "DESC",
+        },
+    });
+}

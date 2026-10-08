@@ -12,6 +12,7 @@ import PurchasesPage from "./pages/Purchases/PurchasesPage";
 import SalesPage from "./pages/Sales/SalesPage";
 import CustomersPage from "./pages/customers/CustomersPage";
 import ExpensesPage from "./pages/Expenses/ExpensesPage";
+import LoansPage from "./pages/Loans/LoansPage";
 
 function App() {
     return (
@@ -25,6 +26,7 @@ function App() {
           <Route path="/sales" element={<SalesPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
+          <Route path="/loans" element={<LoansPage />} />
       </Route>
             </Routes>
         </BrowserRouter>
