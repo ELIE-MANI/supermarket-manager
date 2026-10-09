@@ -7,6 +7,16 @@ import { CustomerPayment } from "../entities/CustomerPayment";
 import { StockMovement } from "../entities/StockMovement";
 import { Product } from "../entities/Product";
 import { Purchase } from "../entities/Purchase";
+import {
+    Loan,
+    LoanReceivingMethod,
+} from "../entities/Loan";
+
+import {
+    LoanPayment,
+    LoanPaymentMethod,
+} from "../entities/LoanPayment";
+
 
 export interface DashboardSummary {
     period: {
@@ -391,27 +401,30 @@ const getPaymentMethodMovement = async (
         AppDataSource.getRepository(Purchase);
     const expenseRepository =
         AppDataSource.getRepository(Expense);
+    const loanRepository =
+        AppDataSource.getRepository(Loan);
+    const loanPaymentRepository =
+        AppDataSource.getRepository(LoanPayment);
 
+    // 1. Sales received through this payment method.
     const salesResult = await saleRepository
         .createQueryBuilder("sale")
         .select(
             "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
             "total"
         )
-        .where(
-            "sale.paymentMethod = :paymentMethod",
-            { paymentMethod }
-        )
-        .andWhere(
-            "sale.saleDate >= :startDate",
-            { startDate }
-        )
-        .andWhere(
-            "sale.saleDate <= :endDate",
-            { endDate }
-        )
+        .where("sale.paymentMethod = :paymentMethod", {
+            paymentMethod,
+        })
+        .andWhere("sale.saleDate >= :startDate", {
+            startDate,
+        })
+        .andWhere("sale.saleDate <= :endDate", {
+            endDate,
+        })
         .getRawOne();
 
+    // 2. Payments received from customers who owe the business.
     const customerPaymentsResult =
         await customerPaymentRepository
             .createQueryBuilder("payment")
@@ -419,20 +432,18 @@ const getPaymentMethodMovement = async (
                 "COALESCE(SUM(CAST(payment.amount AS NUMERIC)), 0)",
                 "total"
             )
-            .where(
-                "payment.paymentMethod = :paymentMethod",
-                { paymentMethod }
-            )
-            .andWhere(
-                "payment.paymentDate >= :startDate",
-                { startDate }
-            )
-            .andWhere(
-                "payment.paymentDate <= :endDate",
-                { endDate }
-            )
+            .where("payment.paymentMethod = :paymentMethod", {
+                paymentMethod,
+            })
+            .andWhere("payment.paymentDate >= :startDate", {
+                startDate,
+            })
+            .andWhere("payment.paymentDate <= :endDate", {
+                endDate,
+            })
             .getRawOne();
 
+    // 3. Purchases paid using this payment method.
     const purchasesResult =
         await purchaseRepository
             .createQueryBuilder("purchase")
@@ -440,20 +451,18 @@ const getPaymentMethodMovement = async (
                 "COALESCE(SUM(CAST(purchase.totalAmount AS NUMERIC)), 0)",
                 "total"
             )
-            .where(
-                "purchase.paymentMethod = :paymentMethod",
-                { paymentMethod }
-            )
-            .andWhere(
-                "purchase.purchaseDate >= :startDate",
-                { startDate }
-            )
-            .andWhere(
-                "purchase.purchaseDate <= :endDate",
-                { endDate }
-            )
+            .where("purchase.paymentMethod = :paymentMethod", {
+                paymentMethod,
+            })
+            .andWhere("purchase.purchaseDate >= :startDate", {
+                startDate,
+            })
+            .andWhere("purchase.purchaseDate <= :endDate", {
+                endDate,
+            })
             .getRawOne();
 
+    // 4. Operating expenses paid using this payment method.
     const expensesResult =
         await expenseRepository
             .createQueryBuilder("expense")
@@ -461,33 +470,85 @@ const getPaymentMethodMovement = async (
                 "COALESCE(SUM(CAST(expense.amount AS NUMERIC)), 0)",
                 "total"
             )
-            .where(
-                "expense.paymentMethod = :paymentMethod",
-                { paymentMethod }
-            )
-            .andWhere(
-                "expense.expenseDate >= :startDate",
-                { startDate }
-            )
-            .andWhere(
-                "expense.expenseDate <= :endDate",
-                { endDate }
-            )
+            .where("expense.paymentMethod = :paymentMethod", {
+                paymentMethod,
+            })
+            .andWhere("expense.expenseDate >= :startDate", {
+                startDate,
+            })
+            .andWhere("expense.expenseDate <= :endDate", {
+                endDate,
+            })
             .getRawOne();
 
+    // 5. Loans received are financing inflows, not revenue.
+    const loansReceivedResult = await loanRepository
+        .createQueryBuilder("loan")
+        .select(
+            "COALESCE(SUM(CAST(loan.amount AS NUMERIC)), 0)",
+            "total"
+        )
+        .where("loan.paymentMethod = :paymentMethod", {
+            paymentMethod:
+                paymentMethod === "CASH"
+                    ? LoanReceivingMethod.CASH
+                    : LoanReceivingMethod.MTN_MOMO,
+        })
+        .andWhere("loan.loanDate >= :startDate", {
+            startDate,
+        })
+        .andWhere("loan.loanDate <= :endDate", {
+            endDate,
+        })
+        .getRawOne();
+
+    // 6. Loan repayments are financing outflows, not operating expenses.
+    const loanPaymentsResult = await loanPaymentRepository
+        .createQueryBuilder("payment")
+        .select(
+            "COALESCE(SUM(CAST(payment.amount AS NUMERIC)), 0)",
+            "total"
+        )
+        .where("payment.paymentMethod = :paymentMethod", {
+            paymentMethod:
+                paymentMethod === "CASH"
+                    ? LoanPaymentMethod.CASH
+                    : LoanPaymentMethod.MTN_MOMO,
+        })
+        .andWhere("payment.paymentDate >= :startDate", {
+            startDate,
+        })
+        .andWhere("payment.paymentDate <= :endDate", {
+            endDate,
+        })
+        .getRawOne();
+
+    const sales = Number(salesResult?.total ?? 0);
+    const customerPayments = Number(
+        customerPaymentsResult?.total ?? 0
+    );
+    const purchases = Number(purchasesResult?.total ?? 0);
+    const expenses = Number(expensesResult?.total ?? 0);
+    const loansReceived = Number(
+        loansReceivedResult?.total ?? 0
+    );
+    const loanPayments = Number(
+        loanPaymentsResult?.total ?? 0
+    );
+
     const totalIn =
-        Number(salesResult?.total ?? 0) +
-        Number(customerPaymentsResult?.total ?? 0);
+        sales +
+        customerPayments +
+        loansReceived;
 
     const totalOut =
-        Number(purchasesResult?.total ?? 0) +
-        Number(expensesResult?.total ?? 0);
+        purchases +
+        expenses +
+        loanPayments;
 
     return {
         totalIn: totalIn.toFixed(2),
         totalOut: totalOut.toFixed(2),
-        netMovement: (
-            totalIn - totalOut
-        ).toFixed(2),
+        netMovement: (totalIn - totalOut).toFixed(2),
     };
 };
