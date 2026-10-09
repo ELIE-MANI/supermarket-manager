@@ -177,17 +177,21 @@ function DashboardPage() {
     
 </div>
 
-       <div className="grid gap-4 md:grid-cols-3">
-    <StatCard
-        title="Credit Outstanding"
-        value={formatRwf(
-            summary.credit.outstandingBalance
-        )}
-        icon={CreditCard}
-        description={`${formatRwf(
-            summary.credit.totalCreditSales
-        )} total credit sales`}
-    />
+<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    
+       <StatCard
+    title="Credit Outstanding"
+    value={formatRwf(
+        summary.credit.outstandingBalance
+    )}
+    icon={CreditCard}
+    description={`${formatRwf(
+        summary.credit.periodCreditSales
+    )} credit sales · ${formatRwf(
+        summary.credit.periodCustomerPayments
+    )} payments in period`}
+/>
+
 
     <StatCard
         title="Stock Value"
@@ -207,8 +211,17 @@ function DashboardPage() {
         description={`of ${summary.stock.totalProducts} products`}
     />
 
-    <Card>
-    <div className="flex items-center justify-between">
+    <StatCard
+    title="Out of Stock"
+    value={String(
+        summary.stock.outOfStockProducts
+    )}
+    icon={Package}
+    description="Products with no available stock"
+     />
+
+        <Card className="xl:col-span-2">
+        <div className="flex items-center justify-between">
         <div>
             <h2 className="text-lg font-semibold text-gray-900">
                 Recent Sales

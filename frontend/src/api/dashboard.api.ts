@@ -1,3 +1,4 @@
+
 import apiClient from "./client";
 
 export interface DashboardSummary {
@@ -32,14 +33,15 @@ export interface DashboardSummary {
     };
 
     credit: {
-        totalCreditSales: number;
-        totalPayments: number;
+        periodCreditSales: number;
+        periodCustomerPayments: number;
         outstandingBalance: number;
     };
 
     stock: {
         totalProducts: number;
         lowStockProducts: number;
+        outOfStockProducts: number;
         totalStockUnits: number;
         stockValue: number;
     };
@@ -51,6 +53,7 @@ export interface DashboardSummary {
         saleDate: string;
     }>;
 }
+
 export async function getDashboardSummary(
     startDate: string,
     endDate: string
@@ -105,11 +108,11 @@ export async function getDashboardSummary(
         },
 
         credit: {
-            totalCreditSales: Number(
-                data.credit.totalCreditSales
+            periodCreditSales: Number(
+                data.credit.periodCreditSales
             ),
-            totalPayments: Number(
-                data.credit.totalPayments
+            periodCustomerPayments: Number(
+                data.credit.periodCustomerPayments
             ),
             outstandingBalance: Number(
                 data.credit.outstandingBalance

@@ -49,18 +49,19 @@ export interface DashboardSummary {
         netMovement: string;
     };
 
-    credit: {
-        totalCreditSales: string;
-        totalPayments: string;
-        outstandingBalance: string;
-    };
+ credit: {
+    periodCreditSales: string;
+    periodCustomerPayments: string;
+    outstandingBalance: string;
+};
 
-    stock: {
-        totalProducts: number;
-        lowStockProducts: number;
-        totalStockUnits: number;
-        stockValue: string;
-    };
+stock: {
+    totalProducts: number;
+    lowStockProducts: number;
+    outOfStockProducts: number;
+    totalStockUnits: number;
+    stockValue: string;
+};
 
     recentSales: Sale[];
 }
@@ -252,32 +253,34 @@ export const getDashboardSummary = async (
         },
     });
 
-    let totalStockUnits = 0;
-    let stockValue = 0;
-    let lowStockProducts = 0;
+ let totalStockUnits = 0;
+let stockValue = 0;
+let lowStockProducts = 0;
+let outOfStockProducts = 0;
 
-    const stockMap = new Map<string, number>();
+const stockMap = new Map<string, number>();
 
-    for (const row of stockRows) {
-        stockMap.set(
-            row.productId,
-            Number(row.stock)
-        );
+for (const row of stockRows) {
+    stockMap.set(
+        row.productId,
+        Number(row.stock)
+    );
+}
+
+for (const product of productRows) {
+    const stock = stockMap.get(product.id) ?? 0;
+
+    totalStockUnits += stock;
+
+    stockValue +=
+        stock * Number(product.buyingPrice);
+
+    if (stock <= 0) {
+        outOfStockProducts++;
+    } else if (stock <= product.minimumStock) {
+        lowStockProducts++;
     }
-
-    for (const product of productRows) {
-        const stock = stockMap.get(product.id) ?? 0;
-
-        totalStockUnits += stock;
-
-        stockValue +=
-            stock * Number(product.buyingPrice);
-
-        if (stock <= product.minimumStock) {
-            lowStockProducts++;
-        }
-    }
-
+}
     // --------------------------------------------------
     // CALCULATIONS
     // --------------------------------------------------
@@ -369,22 +372,22 @@ export const getDashboardSummary = async (
 
         mtnMomo: momoFlow,
 
-        credit: {
-            totalCreditSales:
-                totalCreditSales.toFixed(2),
-            totalPayments:
-                totalCustomerPayments.toFixed(2),
-            outstandingBalance:
-                outstandingBalance.toFixed(2),
-        },
+       credit: {
+    periodCreditSales:
+        Number(creditSalesResult?.total ?? 0).toFixed(2),
+    periodCustomerPayments:
+        Number(paymentsResult?.total ?? 0).toFixed(2),
+    outstandingBalance:
+        outstandingBalance.toFixed(2),
+},
 
         stock: {
-            totalProducts,
-            lowStockProducts,
-            totalStockUnits,
-            stockValue: stockValue.toFixed(2),
-        },
-
+    totalProducts,
+    lowStockProducts,
+    outOfStockProducts,
+    totalStockUnits,
+    stockValue: stockValue.toFixed(2),
+    },
         recentSales,
     };
 };
