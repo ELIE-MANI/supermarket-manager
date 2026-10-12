@@ -3,9 +3,11 @@ import {
     AlertTriangle,
     Package,
     Search,
+    ShoppingCart,
+    Wallet,
     SlidersHorizontal,
 } from "lucide-react";
-
+import { useNavigate } from "react-router-dom";
 import {
     getStock,
     type StockItem,
@@ -22,6 +24,12 @@ type StockFilter =
     | "LOW_STOCK"
     | "OUT_OF_STOCK";
 
+    type StockSort =
+    | "DEFAULT"
+    | "OUT_OF_STOCK_FIRST"
+    | "LOWEST_STOCK_FIRST"
+    | "HIGHEST_STOCK_FIRST";
+
 function StockPage() {
     const [stock, setStock] = useState<StockItem[]>([]);
     const [search, setSearch] = useState("");
@@ -34,6 +42,9 @@ function StockPage() {
     const [historyOpen, setHistoryOpen] = useState(false);
     const [historyProduct, setHistoryProduct] =
         useState<StockItem | null>(null);
+        const [sort, setSort] = useState<StockSort>("DEFAULT");
+
+        const navigate = useNavigate();
 
     async function loadStock() {
         try {
@@ -82,21 +93,50 @@ function StockPage() {
         };
     }, [stock]);
 
-    const filteredStock = useMemo(() => {
-        const query = search.trim().toLowerCase();
+const filteredStock = useMemo(() => {
+    const query = search.trim().toLowerCase();
 
-        return stock.filter((item) => {
-            const matchesSearch =
-                !query ||
-                item.productName.toLowerCase().includes(query) ||
-                item.sku.toLowerCase().includes(query);
+    const result = stock.filter((item) => {
+        const matchesSearch =
+            !query ||
+            item.productName.toLowerCase().includes(query) ||
+            item.sku.toLowerCase().includes(query);
 
-            const matchesFilter =
-                filter === "ALL" || item.status === filter;
+        const matchesFilter =
+            filter === "ALL" || item.status === filter;
 
-            return matchesSearch && matchesFilter;
-        });
-    }, [stock, search, filter]);
+        return matchesSearch && matchesFilter;
+    });
+
+    switch (sort) {
+        case "OUT_OF_STOCK_FIRST":
+            return result.sort((a, b) => {
+                const statusOrder = {
+                    OUT_OF_STOCK: 0,
+                    LOW_STOCK: 1,
+                    IN_STOCK: 2,
+                };
+
+                return (
+                    statusOrder[a.status] - statusOrder[b.status] ||
+                    a.currentStock - b.currentStock
+                );
+            });
+
+        case "LOWEST_STOCK_FIRST":
+            return result.sort(
+                (a, b) => a.currentStock - b.currentStock
+            );
+
+        case "HIGHEST_STOCK_FIRST":
+            return result.sort(
+                (a, b) => b.currentStock - a.currentStock
+            );
+
+        default:
+            return result;
+    }
+}, [stock, search, filter, sort]);
 
     function getStatusClasses(status: StockItem["status"]) {
         switch (status) {
@@ -123,9 +163,49 @@ function StockPage() {
                 return "Out of Stock";
         }
     }
+    function getSuggestedReorderQuantity(item: StockItem): number {
+    return Math.max(0, item.minimumStock - item.currentStock);
+}
+    const restockSummary = useMemo(() => {
+        const productsToRestock = stock.filter(
+            (item) => getSuggestedReorderQuantity(item) > 0
+        );
+
+        const totalReorderUnits = productsToRestock.reduce(
+            (total, item) =>
+                total + getSuggestedReorderQuantity(item),
+            0
+        );
+
+        const estimatedCost = productsToRestock.reduce(
+            (total, item) =>
+                total +
+                getSuggestedReorderQuantity(item) * item.buyingPrice,
+            0
+        );
+
+        return {
+            productsToRestock: productsToRestock.length,
+            totalReorderUnits,
+            estimatedCost,
+        };
+    }, [stock]);
+
     function handleAdjustStock(product: StockItem) {
     setSelectedProduct(product);
     setAdjustStockOpen(true);
+}
+
+function handleRestock(product: StockItem) {
+    const quantity = getSuggestedReorderQuantity(product);
+
+    if (quantity <= 0) {
+        return;
+    }
+
+    navigate(
+        `/purchases?productId=${encodeURIComponent(product.productId)}&quantity=${quantity}`
+    );
 }
 
 function handleViewHistory(product: StockItem) {
@@ -179,6 +259,39 @@ function handleViewHistory(product: StockItem) {
                     value={String(summary.outOfStock)}
                     icon={AlertTriangle}
                 />
+            </div>
+            {/* Restock Summary */}
+            <div>
+            <div className="mb-3">
+                <h2 className="text-lg font-semibold text-gray-900">
+                    Restock Summary
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                    Estimate the products, quantities, and budget needed
+                    to replenish your inventory.
+                </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <StatCard
+                    title="Products to Restock"
+                    value={String(restockSummary.productsToRestock)}
+                    icon={AlertTriangle}
+                />
+
+                <StatCard
+                    title="Suggested Reorder Units"
+                    value={String(restockSummary.totalReorderUnits)}
+                    icon={ShoppingCart}
+                />
+
+                <StatCard
+                    title="Estimated Purchasing Cost"
+                    value={formatRwf(restockSummary.estimatedCost)}
+                    icon={Wallet}
+                />
+            </div>
             </div>
 
             {/* Inventory */}
@@ -241,6 +354,27 @@ function handleViewHistory(product: StockItem) {
                                 </option>
                             </select>
                         </div>
+                        <div className="relative">
+                        <select
+                            value={sort}
+                            onChange={(event) =>
+                                setSort(event.target.value as StockSort)
+                            }
+                            className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-gray-500"
+                            aria-label="Sort inventory"
+                        >
+                            <option value="DEFAULT">Default order</option>
+                            <option value="OUT_OF_STOCK_FIRST">
+                                Out of stock first
+                            </option>
+                            <option value="LOWEST_STOCK_FIRST">
+                                Lowest stock first
+                            </option>
+                            <option value="HIGHEST_STOCK_FIRST">
+                                Highest stock first
+                            </option>
+                        </select>
+                    </div>
                     </div>
                 </div>
 
@@ -258,9 +392,9 @@ function handleViewHistory(product: StockItem) {
                     </div>
     ) : (
         <div className="mt-5 overflow-x-auto">
-            <table className="min-w-225 w-full">
+            <table className="min-w-225 w-full ">
                 <thead>
-                    <tr className="border-b border-gray-200 text-left">
+                    <tr className="border-b border-gray-200 text-left align-center">
                         <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
                             Product
                         </th>
@@ -275,6 +409,16 @@ function handleViewHistory(product: StockItem) {
 
                         <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
                             Minimum
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            Suggested Reorder
+                        </th>
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        Buying Price
+                        </th>
+
+                        <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                        Selling Price
                         </th>
 
                         <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -314,8 +458,28 @@ function handleViewHistory(product: StockItem) {
                             <td className="px-4 py-4 text-sm text-gray-600">
                                 {item.minimumStock}
                             </td>
+                            <td className="whitespace-nowrap px-4 py-4 text-right text-sm">
+                                {getSuggestedReorderQuantity(item) > 0 ? (
+                                    <span className="font-semibold text-amber-700">
+                                        {getSuggestedReorderQuantity(item)} units
+                                    </span>
+                                ) : (
+                                    <span className="text-gray-400">—</span>
+                                )}
+                            </td>
 
-                            <td className="px-4 py-4 text-sm text-gray-700">
+                           {/* Buying price per unit */}
+                            <td className="whitespace-nowrap px-4 py-4 text-sm text-gray-700">
+                                {formatRwf(item.buyingPrice)}
+                            </td>
+
+                            {/* Selling price per unit */}
+                            <td className="whitespace-nowrap px-4 py-4 text-sm text-gray-700">
+                                {formatRwf(item.sellingPrice)}
+                            </td>
+
+                            {/* Total value of the current stock */}
+                            <td className="whitespace-nowrap px-4 py-4 text-sm font-medium text-gray-900">
                                 {formatRwf(item.stockValue)}
                             </td>
 
@@ -334,6 +498,16 @@ function handleViewHistory(product: StockItem) {
                             <td className="px-4 py-4">
 
                     <div className="flex items-center gap-2">
+                        {getSuggestedReorderQuantity(item) > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => handleRestock(item)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-gray-900 px-3 py-2 text-xs font-medium text-white hover:bg-gray-800"
+                            >
+                                <ShoppingCart size={14} />
+                                Restock
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => handleAdjustStock(item)}
@@ -357,7 +531,7 @@ function handleViewHistory(product: StockItem) {
                     {filteredStock.length === 0 && (
                         <tr>
                             <td
-                                colSpan={7}
+                                colSpan={10}
                                 className="px-4 py-12 text-center"
                             >
                                 <p className="text-sm text-gray-500">

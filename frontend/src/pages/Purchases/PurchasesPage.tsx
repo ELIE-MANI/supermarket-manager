@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
-
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Card from "../../components/ui/Card";
 import PurchasesTable from "./components/PurchasesTable";
 import CreatePurchaseModal from "./components/CreatePurchaseModal";
@@ -18,6 +18,18 @@ function PurchasesPage() {
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [selectedPurchaseId, setSelectedPurchaseId] =
     useState<string | null>(null);
+    const navigate = useNavigate();
+const [searchParams] = useSearchParams();
+
+const initialProductId =
+    searchParams.get("productId") || undefined;
+
+const quantityParam = Number(searchParams.get("quantity"));
+
+const initialQuantity =
+    Number.isInteger(quantityParam) && quantityParam > 0
+        ? quantityParam
+        : undefined;
 
     const loadPurchases = async () => {
         try {
@@ -38,6 +50,12 @@ function PurchasesPage() {
         loadPurchases();
     }, []);
 
+    useEffect(() => {
+        if (initialProductId) {
+            setCreateModalOpen(true);
+        }
+    }, [initialProductId]);
+
     const filteredPurchases = useMemo(() => {
         const query = search.trim().toLowerCase();
 
@@ -57,6 +75,14 @@ function PurchasesPage() {
             );
         });
     }, [purchases, search]);
+
+    function handleClosePurchaseModal() {
+    setCreateModalOpen(false);
+
+    if (initialProductId) {
+        navigate("/purchases", { replace: true });
+    }
+}
 
     return (
         <div className="space-y-6">
@@ -124,13 +150,13 @@ function PurchasesPage() {
                 )}
             </Card>
 
-            <CreatePurchaseModal
-                open={createModalOpen}
-                onClose={() =>
-                    setCreateModalOpen(false)
-                }
-                onCreated={loadPurchases}
-            />
+           <CreatePurchaseModal
+            open={createModalOpen}
+            onClose={handleClosePurchaseModal}
+            onCreated={loadPurchases}
+            initialProductId={initialProductId}
+            initialQuantity={initialQuantity}
+        />
 
            <PurchaseDetailsModal
             purchaseId={selectedPurchaseId}

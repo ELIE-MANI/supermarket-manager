@@ -15,6 +15,8 @@ interface CreatePurchaseModalProps {
     open: boolean;
     onClose: () => void;
     onCreated: () => Promise<void> | void;
+    initialProductId?: string;
+    initialQuantity?: number;
 }
 
 interface PurchaseItemRow {
@@ -28,6 +30,8 @@ function CreatePurchaseModal({
     open,
     onClose,
     onCreated,
+    initialProductId,
+    initialQuantity,
 }: CreatePurchaseModalProps) {
     const [products, setProducts] = useState<Product[]>([]);
     const [items, setItems] = useState<PurchaseItemRow[]>([
@@ -48,28 +52,45 @@ function CreatePurchaseModal({
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        if (!open) {
-            return;
+   useEffect(() => {
+    if (!open) {
+        return;
+    }
+
+    const loadProducts = async () => {
+        try {
+            setLoadingProducts(true);
+            setError("");
+
+            const data = await getProducts();
+            setProducts(data);
+
+            const selectedProduct = data.find(
+                (product) => product.id === initialProductId
+            );
+
+            setItems([
+                {
+                    id: crypto.randomUUID(),
+                    productId: selectedProduct?.id ?? "",
+                    quantity: String(
+                        Math.max(1, initialQuantity ?? 1)
+                    ),
+                    unitCost: selectedProduct
+                        ? String(selectedProduct.buyingPrice)
+                        : "",
+                },
+            ]);
+        } catch (error) {
+            console.error(error);
+            setError("Failed to load products");
+        } finally {
+            setLoadingProducts(false);
         }
+    };
 
-        const loadProducts = async () => {
-            try {
-                setLoadingProducts(true);
-                setError("");
-
-                const data = await getProducts();
-                setProducts(data);
-            } catch (error) {
-                console.error(error);
-                setError("Failed to load products");
-            } finally {
-                setLoadingProducts(false);
-            }
-        };
-
-        loadProducts();
-    }, [open]);
+    loadProducts();
+}, [open, initialProductId, initialQuantity]);
 
     const totalAmount = useMemo(() => {
         return items.reduce((total, item) => {
