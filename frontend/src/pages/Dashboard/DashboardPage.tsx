@@ -29,12 +29,53 @@ import type { DashboardSummary } from "../../api/dashboard.api";
 import Card from "../../components/ui/Card";
 import { formatRwf } from "../../utils/format";
 
+ 
+type QuickDateFilter = "today" | "thisWeek" | "thisMonth" | "custom";
+
+function formatDateForInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+}
+
+function getDateRangeForFilter(filter: Exclude<QuickDateFilter, "custom">): DateRange {
+    const today = new Date();
+    const startDate = new Date(today);
+    const endDate = new Date(today);
+
+    if (filter === "thisWeek") {
+        // Monday is the first day of the week.
+        const daysSinceMonday = (today.getDay() + 6) % 7;
+        startDate.setDate(today.getDate() - daysSinceMonday);
+    }
+
+    if (filter === "thisMonth") {
+        startDate.setDate(1);
+    }
+
+    return {
+        startDate: formatDateForInput(startDate),
+        endDate: formatDateForInput(endDate),
+    };
+}
+
 function DashboardPage() {
-    const [dateRange, setDateRange] =
-    useState<DateRange>({
-        startDate: "2026-09-01",
-        endDate: "2026-09-22",
-    });
+  
+const [selectedQuickFilter, setSelectedQuickFilter] =
+    useState<QuickDateFilter>("thisMonth");
+
+const [dateRange, setDateRange] = useState<DateRange>(
+    () => getDateRangeForFilter("thisMonth")
+);
+    
+function applyQuickFilter(
+    filter: Exclude<QuickDateFilter, "custom">
+) {
+    setSelectedQuickFilter(filter);
+    setDateRange(getDateRangeForFilter(filter));
+}
 
     const [summary, setSummary] =
         useState<DashboardSummary | null>(null);
@@ -113,49 +154,101 @@ function DashboardPage() {
                 </p>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-end">
-    <div>
-        <label
-            htmlFor="startDate"
-            className="mb-1 block text-sm font-medium text-gray-700"
-        >
-            From
-        </label>
 
-        <input
-            id="startDate"
-            type="date"
-            value={dateRange.startDate}
-            onChange={(event) =>
-                setDateRange((current) => ({
-                    ...current,
-                    startDate: event.target.value,
-                }))
-            }
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-        />
-    </div>
+<div className="rounded-xl border border-gray-200 bg-white p-4">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        {/* Quick date filters */}
+        <div>
+            <p className="mb-2 text-sm font-medium text-gray-700">
+                Quick range
+            </p>
 
-    <div>
-        <label
-            htmlFor="endDate"
-            className="mb-1 block text-sm font-medium text-gray-700"
-        >
-            To
-        </label>
+            <div className="flex flex-wrap gap-2">
+                {(
+                    [
+                        { label: "Today", value: "today" },
+                        { label: "This Week", value: "thisWeek" },
+                        { label: "This Month", value: "thisMonth" },
+                    ] as const
+                ).map((filter) => (
+                    <button
+                        key={filter.value}
+                        type="button"
+                        onClick={() => applyQuickFilter(filter.value)}
+                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                            selectedQuickFilter === filter.value
+                                ? "border-gray-900 bg-gray-900 text-white"
+                                : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                        }`}
+                    >
+                        {filter.label}
+                    </button>
+                ))}
 
-        <input
-            id="endDate"
-            type="date"
-            value={dateRange.endDate}
-            onChange={(event) =>
-                setDateRange((current) => ({
-                    ...current,
-                    endDate: event.target.value,
-                }))
-            }
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-        />
+                <button
+                    type="button"
+                    onClick={() => setSelectedQuickFilter("custom")}
+                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                        selectedQuickFilter === "custom"
+                            ? "border-gray-900 bg-gray-900 text-white"
+                            : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+                    }`}
+                >
+                    Custom Range
+                </button>
+            </div>
+        </div>
+
+        {/* Custom date inputs */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div>
+                <label
+                    htmlFor="startDate"
+                    className="mb-1 block text-sm font-medium text-gray-700"
+                >
+                    From
+                </label>
+
+                <input
+                    id="startDate"
+                    type="date"
+                    max={dateRange.endDate}
+                    value={dateRange.startDate}
+                    onChange={(event) => {
+                        setSelectedQuickFilter("custom");
+                        setDateRange((current) => ({
+                            ...current,
+                            startDate: event.target.value,
+                        }));
+                    }}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
+                />
+            </div>
+
+            <div>
+                <label
+                    htmlFor="endDate"
+                    className="mb-1 block text-sm font-medium text-gray-700"
+                >
+                    To
+                </label>
+
+                <input
+                    id="endDate"
+                    type="date"
+                    min={dateRange.startDate}
+                    value={dateRange.endDate}
+                    onChange={(event) => {
+                        setSelectedQuickFilter("custom");
+                        setDateRange((current) => ({
+                            ...current,
+                            endDate: event.target.value,
+                        }));
+                    }}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
+                />
+            </div>
+        </div>
     </div>
 </div>
 
