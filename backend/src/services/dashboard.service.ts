@@ -16,8 +16,23 @@ import {
     LoanPayment,
     LoanPaymentMethod,
 } from "../entities/LoanPayment";
+import { Between } from "typeorm";
 
+export interface DailyPerformance {
+    date: string;
+    revenue: string;
+    costOfGoodsSold: string;
+    grossProfit: string;
+}
 
+export interface TopSellingProduct {
+    productId: string;
+    productName: string;
+    quantitySold: number;
+    revenue: string;
+    costOfGoodsSold: string;
+    grossProfit: string;
+}
 export interface DashboardSummary {
     period: {
         startDate: string;
@@ -64,7 +79,11 @@ stock: {
 };
 
     recentSales: Sale[];
+    dailyPerformance: DailyPerformance[];
+    topSellingProducts: TopSellingProduct[];
 }
+
+
 
 export const getDashboardSummary = async (
     startDateInput: string,
@@ -332,18 +351,153 @@ for (const product of productRows) {
     );
 
     // --------------------------------------------------
+// DAILY SALES PERFORMANCE
+// --------------------------------------------------
+
+const dailySalesResult = await saleRepository
+    .createQueryBuilder("sale")
+    .select("DATE(sale.saleDate)", "date")
+    .addSelect(
+        "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
+        "revenue"
+    )
+    .where("sale.saleDate >= :startDate", {
+        startDate,
+    })
+    .andWhere("sale.saleDate <= :endDate", {
+        endDate,
+    })
+    .groupBy("DATE(sale.saleDate)")
+    .orderBy("DATE(sale.saleDate)", "ASC")
+    .getRawMany();
+
+// DAILY COGS PERFORMANCE (grouped by sale date)
+const dailyCogsResult = await saleItemRepository
+    .createQueryBuilder("item")
+    .innerJoin(
+        Sale,
+        "sale",
+        "sale.id = item.sale_id"
+    )
+    .select("DATE(sale.saleDate)", "date")
+    .addSelect(
+        `COALESCE(
+            SUM(
+                item.quantity *
+                CAST(item.unitCost AS NUMERIC)
+            ),
+            0
+        )`,
+        "cogs"
+    )
+    .where("sale.saleDate >= :startDate", {
+        startDate,
+    })
+    .andWhere("sale.saleDate <= :endDate", {
+        endDate,
+    })
+    .groupBy("DATE(sale.saleDate)")
+    .orderBy("DATE(sale.saleDate)", "ASC")
+    .getRawMany();
+
+const dailyCogsMap = new Map<string, number>();
+
+for (const row of dailyCogsResult) {
+    const date = String(row.date).slice(0, 10);
+
+    dailyCogsMap.set(
+        date,
+        Number(row.cogs ?? 0)
+    );
+}
+
+const dailyPerformance: DailyPerformance[] =
+    dailySalesResult.map((row) => {
+        const date = String(row.date).slice(0, 10);
+        const revenue = Number(row.revenue ?? 0);
+        const costOfGoodsSold =
+            dailyCogsMap.get(date) ?? 0;
+
+        return {
+            date,
+            revenue: revenue.toFixed(2),
+            costOfGoodsSold:
+                costOfGoodsSold.toFixed(2),
+            grossProfit: (
+                revenue - costOfGoodsSold
+            ).toFixed(2),
+        };
+    });
+    // --------------------------------------------------
     // RECENT SALES
     // --------------------------------------------------
 
     const recentSales = await saleRepository.find({
-        relations: {
-            customer: true,
-        },
-        order: {
-            saleDate: "DESC",
-        },
-        take: 5,
-    });
+    where: {
+        saleDate: Between(startDate, endDate),
+    },
+    relations: {
+        customer: true,
+    },
+    order: {
+        saleDate: "DESC",
+    },
+    take: 5,
+});
+
+const topSellingProductsResult = await saleItemRepository
+    .createQueryBuilder("item")
+    .innerJoin("item.sale", "sale")
+    .innerJoin("item.product", "product")
+    .select("product.id", "productId")
+    .addSelect("product.name", "productName")
+    .addSelect(
+        "COALESCE(SUM(item.quantity), 0)",
+        "quantitySold"
+    )
+    .addSelect(
+        "COALESCE(SUM(CAST(item.totalPrice AS NUMERIC)), 0)",
+        "revenue"
+    )
+    .addSelect(
+        `COALESCE(
+            SUM(item.quantity * CAST(item.unitCost AS NUMERIC)),
+            0
+        )`,
+        "costOfGoodsSold"
+    )
+    .addSelect(
+        `COALESCE(
+            SUM(
+                CAST(item.totalPrice AS NUMERIC) -
+                (item.quantity * CAST(item.unitCost AS NUMERIC))
+            ),
+            0
+        )`,
+        "grossProfit"
+    )
+    .where("sale.saleDate >= :startDate", { startDate })
+    .andWhere("sale.saleDate <= :endDate", { endDate })
+    .groupBy("product.id")
+    .addGroupBy("product.name")
+    .orderBy("SUM(item.quantity)", "DESC")
+    .addOrderBy(
+        "SUM(CAST(item.totalPrice AS NUMERIC))",
+        "DESC"
+    )
+    .limit(5)
+    .getRawMany();
+    const topSellingProducts: TopSellingProduct[] =
+    topSellingProductsResult.map((row) => ({
+        productId: row.productId,
+        productName: row.productName,
+        quantitySold: Number(row.quantitySold),
+        revenue: Number(row.revenue ?? 0).toFixed(2),
+        costOfGoodsSold: Number(
+            row.costOfGoodsSold ?? 0
+        ).toFixed(2),
+        grossProfit: Number(row.grossProfit ?? 0).toFixed(2),
+    }));
 
     return {
         period: {
@@ -389,6 +543,8 @@ for (const product of productRows) {
     stockValue: stockValue.toFixed(2),
     },
         recentSales,
+        dailyPerformance,
+        topSellingProducts
     };
 };
 

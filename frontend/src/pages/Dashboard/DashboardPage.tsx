@@ -11,6 +11,17 @@ import {
     Wallet,
      AlertTriangle,
 } from "lucide-react";
+import {
+    CartesianGrid,
+    Legend,
+    Line,
+    LineChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis,
+} from "recharts";
+
 import StatCard from "../../components/ui/StatCard";
 
 import { getDashboardSummary } from "../../api/dashboard.api";
@@ -176,6 +187,174 @@ function DashboardPage() {
 
     
 </div>
+<Card>
+    <div>
+        <h2 className="text-lg font-semibold text-gray-900">
+            Sales and Profit Performance
+        </h2>
+
+        <p className="mt-1 text-sm text-gray-500">
+            Daily revenue, cost of goods sold, and gross profit
+            for the selected period.
+        </p>
+    </div>
+
+    <div className="mt-6 h-80 w-full">
+        {summary.dailyPerformance.length === 0 ? (
+            <p className="flex h-full items-center justify-center text-sm text-gray-500">
+                No sales found for this period.
+            </p>
+        ) : (
+            <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                    data={summary.dailyPerformance}
+                    margin={{
+                        top: 10,
+                        right: 20,
+                        left: 10,
+                        bottom: 10,
+                    }}
+                >
+                    <CartesianGrid strokeDasharray="3 3" />
+
+                    <XAxis
+                    dataKey="date"
+                    tickFormatter={(date: string) => {
+                        const parsedDate = new Date(date);
+
+                        if (Number.isNaN(parsedDate.getTime())) {
+                            return date;
+                        }
+
+                        return parsedDate.toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            timeZone: "UTC",
+                        });
+                    }}
+                />
+
+                    <YAxis
+                        tickFormatter={(value: number) =>
+                            new Intl.NumberFormat("en-US", {
+                                notation: "compact",
+                                maximumFractionDigits: 1,
+                            }).format(value)
+                        }
+                    />
+
+                    <Tooltip
+                        formatter={(value) =>
+                            formatRwf(Number(value))
+                        }
+                        labelFormatter={(label) =>
+                            String(label)
+                        }
+                    />
+
+                    <Legend />
+
+                    <Line
+                        type="monotone"
+                        dataKey="revenue"
+                        name="Revenue"
+                        stroke="#2563eb"
+                        strokeWidth={2}
+                        dot={false}
+                    />
+
+                    <Line
+                        type="monotone"
+                        dataKey="costOfGoodsSold"
+                        name="Cost of Goods Sold"
+                        stroke="#ea580c"
+                        strokeWidth={2}
+                        dot={false}
+                    />
+
+                    <Line
+                        type="monotone"
+                        dataKey="grossProfit"
+                        name="Gross Profit"
+                        stroke="#16a34a"
+                        strokeWidth={2}
+                        dot={false}
+                    />
+                </LineChart>
+            </ResponsiveContainer>
+        )}
+    </div>
+</Card>
+
+
+<Card>
+    <div>
+        <h2 className="text-lg font-semibold text-gray-900">
+            Top-Selling Products
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">
+            Your five best-selling products for the selected period.
+        </p>
+    </div>
+
+    <div className="mt-6 overflow-x-auto">
+        {summary.topSellingProducts.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-500">
+                No products sold during this period.
+            </p>
+        ) : (
+            <table className="min-w-full divide-y divide-gray-200 text-sm">
+                <thead className="bg-gray-50">
+                    <tr>
+                        <th className="px-4 py-3 text-left font-medium text-gray-500">
+                            #
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-500">
+                            Product
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Units Sold
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Revenue
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Cost
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Gross Profit
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody className="divide-y divide-gray-200 bg-white">
+                    {summary.topSellingProducts.map((product, index) => (
+                        <tr key={product.productId}>
+                            <td className="whitespace-nowrap px-4 py-3 text-gray-500">
+                                {index + 1}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-900">
+                                {product.productName}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-gray-700">
+                                {product.quantitySold}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-gray-700">
+                                {formatRwf(product.revenue)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-gray-700">
+                                {formatRwf(product.costOfGoodsSold)}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-gray-900">
+                                {formatRwf(product.grossProfit)}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )}
+    </div>
+</Card>
 
 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     
@@ -219,8 +398,9 @@ function DashboardPage() {
     icon={Package}
     description="Products with no available stock"
      />
+     </div> 
 
-        <Card className="xl:col-span-2">
+        <Card >
         <div className="flex items-center justify-between">
         <div>
             <h2 className="text-lg font-semibold text-gray-900">
@@ -290,7 +470,7 @@ function DashboardPage() {
         )}
     </div>
 </Card>
-</div> 
+
 
             <div className="grid gap-4 md:grid-cols-2">
     <Card>

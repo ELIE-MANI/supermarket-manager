@@ -52,7 +52,26 @@ export interface DashboardSummary {
         paymentMethod: string;
         saleDate: string;
     }>;
+    dailyPerformance: DailyPerformance[];
+    topSellingProducts: TopSellingProduct[];
 }
+
+export interface DailyPerformance {
+    date: string;
+    revenue: number;
+    costOfGoodsSold: number;
+    grossProfit: number;
+}
+
+export interface TopSellingProduct {
+    productId: string;
+    productName: string;
+    quantitySold: number;
+    revenue: number;
+    costOfGoodsSold: number;
+    grossProfit: number;
+}
+
 
 export async function getDashboardSummary(
     startDate: string,
@@ -134,5 +153,24 @@ export async function getDashboardSummary(
                 ),
             })
         ),
+
+        dailyPerformance: data.dailyPerformance.map(
+    (day) => ({
+        ...day,
+        revenue: Number(day.revenue),
+        costOfGoodsSold: Number(
+            day.costOfGoodsSold
+        ),
+        grossProfit: Number(day.grossProfit),
+    })
+),
+
+topSellingProducts: data.topSellingProducts.map((product) => ({
+    ...product,
+    quantitySold: Number(product.quantitySold),
+    revenue: Number(product.revenue),
+    costOfGoodsSold: Number(product.costOfGoodsSold),
+    grossProfit: Number(product.grossProfit),
+})),
     };
 }
