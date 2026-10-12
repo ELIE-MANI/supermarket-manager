@@ -54,6 +54,7 @@ export interface DashboardSummary {
     }>;
     dailyPerformance: DailyPerformance[];
     topSellingProducts: TopSellingProduct[];
+    stockAlerts: StockAlert[];
 }
 
 export interface DailyPerformance {
@@ -70,6 +71,16 @@ export interface TopSellingProduct {
     revenue: number;
     costOfGoodsSold: number;
     grossProfit: number;
+}
+
+export interface StockAlert {
+    productId: string;
+    productName: string;
+    sku: string;
+    currentStock: number;
+    minimumStock: number;
+    suggestedReorderQuantity: number;
+    status: "LOW_STOCK" | "OUT_OF_STOCK";
 }
 
 

@@ -33,6 +33,15 @@ export interface TopSellingProduct {
     costOfGoodsSold: string;
     grossProfit: string;
 }
+export interface StockAlert {
+    productId: string;
+    productName: string;
+    sku: string;
+    currentStock: number;
+    minimumStock: number;
+    suggestedReorderQuantity: number;
+    status: "LOW_STOCK" | "OUT_OF_STOCK";
+}
 export interface DashboardSummary {
     period: {
         startDate: string;
@@ -81,6 +90,7 @@ stock: {
     recentSales: Sale[];
     dailyPerformance: DailyPerformance[];
     topSellingProducts: TopSellingProduct[];
+    stockAlerts: StockAlert[];
 }
 
 
@@ -286,20 +296,53 @@ for (const row of stockRows) {
     );
 }
 
+
+const stockAlerts: StockAlert[] = [];
+
 for (const product of productRows) {
     const stock = stockMap.get(product.id) ?? 0;
+    const minimumStock = product.minimumStock;
 
     totalStockUnits += stock;
 
-    stockValue +=
-        stock * Number(product.buyingPrice);
+    stockValue += stock * Number(product.buyingPrice);
 
     if (stock <= 0) {
         outOfStockProducts++;
-    } else if (stock <= product.minimumStock) {
+
+        stockAlerts.push({
+            productId: product.id,
+            productName: product.name,
+            sku: product.sku,
+            currentStock: stock,
+            minimumStock,
+            suggestedReorderQuantity: minimumStock,
+            status: "OUT_OF_STOCK",
+        });
+    } else if (stock <= minimumStock) {
         lowStockProducts++;
+
+        stockAlerts.push({
+            productId: product.id,
+            productName: product.name,
+            sku: product.sku,
+            currentStock: stock,
+            minimumStock,
+            suggestedReorderQuantity: minimumStock - stock,
+            status: "LOW_STOCK",
+        });
     }
 }
+
+// Show out-of-stock products first, then the lowest stock levels.
+stockAlerts.sort((a, b) => {
+    if (a.status !== b.status) {
+        return a.status === "OUT_OF_STOCK" ? -1 : 1;
+    }
+
+    return a.currentStock - b.currentStock;
+});
+
     // --------------------------------------------------
     // CALCULATIONS
     // --------------------------------------------------
@@ -544,7 +587,8 @@ const topSellingProductsResult = await saleItemRepository
     },
         recentSales,
         dailyPerformance,
-        topSellingProducts
+        topSellingProducts,
+        stockAlerts,
     };
 };
 

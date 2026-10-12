@@ -493,6 +493,105 @@ function applyQuickFilter(
      />
      </div> 
 
+     
+{/* Low Stock Alerts */}
+<Card>
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h2 className="text-lg font-semibold text-gray-900">
+                Stock Alerts
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-500">
+                Products that need restocking.
+            </p>
+        </div>
+
+        <span className="inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-sm font-medium text-amber-800">
+            <AlertTriangle size={16} />
+            {summary.stockAlerts.length} alerts
+        </span>
+    </div>
+
+    <div className="mt-5 overflow-x-auto">
+        {summary.stockAlerts.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-500">
+                All active products have sufficient stock.
+            </p>
+        ) : (
+            <table className="min-w-full divide-y divide-gray-200 text-sm">
+                <thead className="bg-gray-50">
+                    <tr>
+                        <th className="px-4 py-3 text-left font-medium text-gray-500">
+                            Product
+                        </th>
+
+                        <th className="px-4 py-3 text-left font-medium text-gray-500">
+                            SKU
+                        </th>
+
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Current Stock
+                        </th>
+
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Minimum Stock
+                        </th>
+
+                        <th className="px-4 py-3 text-left font-medium text-gray-500">
+                            Status
+                        </th>
+
+                        <th className="px-4 py-3 text-right font-medium text-gray-500">
+                            Suggested Reorder
+                        </th>
+                    </tr>
+                </thead>
+
+                <tbody className="divide-y divide-gray-200 bg-white">
+                    {summary.stockAlerts.map((alert) => (
+                        <tr key={alert.productId}>
+                            <td className="whitespace-nowrap px-4 py-3 font-medium text-gray-900">
+                                {alert.productName}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3 text-gray-600">
+                                {alert.sku}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-gray-900">
+                                {alert.currentStock}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-gray-700">
+                                {alert.minimumStock}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3">
+                                <span
+                                    className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                                        alert.status === "OUT_OF_STOCK"
+                                            ? "bg-red-100 text-red-700"
+                                            : "bg-amber-100 text-amber-800"
+                                    }`}
+                                >
+                                    {alert.status === "OUT_OF_STOCK"
+                                        ? "Out of Stock"
+                                        : "Low Stock"}
+                                </span>
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-gray-900">
+                                {alert.suggestedReorderQuantity}
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        )}
+    </div>
+</Card>
+
         <Card >
         <div className="flex items-center justify-between">
         <div>
