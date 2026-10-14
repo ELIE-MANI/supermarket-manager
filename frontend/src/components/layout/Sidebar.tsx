@@ -1,3 +1,4 @@
+
 import {
     Boxes,
     CreditCard,
@@ -5,6 +6,7 @@ import {
     LayoutDashboard,
     Package,
     ShoppingCart,
+    Tags,
     Truck,
     Users,
     Wallet,
@@ -24,9 +26,14 @@ const navigation = [
         icon: Boxes,
     },
     {
-    name: "Stock",
-    path: "/stock",
-    icon: Package,
+        name: "Categories",
+        path: "/categories",
+        icon: Tags,
+    },
+    {
+        name: "Stock",
+        path: "/stock",
+        icon: Package,
     },
     {
         name: "Sales",
@@ -90,7 +97,6 @@ function Sidebar() {
                             }
                         >
                             <Icon size={19} />
-
                             <span>{item.name}</span>
                         </NavLink>
                     );

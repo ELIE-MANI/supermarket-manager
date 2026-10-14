@@ -1,10 +1,17 @@
-import {Router} from "express";
+import { Router } from "express";
 
-import { createCategory, getCategories } from "../controllers/category.controller";
+import {
+    createCategory,
+    getCategories,
+    updateCategory,
+    deleteCategory,
+} from "../controllers/category.controller";
 
 const router = Router();
 
-router.post("/", createCategory);
 router.get("/", getCategories);
+router.post("/", createCategory);
+router.put("/:id", updateCategory);
+router.delete("/:id", deleteCategory);
 
 export default router;
