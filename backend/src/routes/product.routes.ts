@@ -1,18 +1,31 @@
-import {Router} from "express";
+
+import { Router } from "express";
 
 import {
     createProduct,
     getProducts,
     getProductById,
+    updateProduct,
 } from "../controllers/product.controller";
-import {validateUuidParam} from "../utils/validate-uuid";
+
+import { validateUuidParam } from "../utils/validate-uuid";
 
 const router = Router();
 
 router.post("/", createProduct);
+
 router.get("/", getProducts);
-router.get("/:id", 
+
+router.put(
+    "/:id",
     validateUuidParam("id"),
-    getProductById);
+    updateProduct
+);
+
+router.get(
+    "/:id",
+    validateUuidParam("id"),
+    getProductById
+);
 
 export default router;

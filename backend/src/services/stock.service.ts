@@ -24,12 +24,15 @@ export interface CreateStockAdjustmentInput {
     notes?: string;
 }
 
+
 export const getStockSummary = async (
     statusFilter?: StockSummary["status"]
-): Promise<StockSummary[]> => {    
-    
+): Promise<StockSummary[]> => {
     const productRepository = AppDataSource.getRepository(Product);
+    const stockMovementRepository =
+        AppDataSource.getRepository(StockMovement);
 
+    // 1. Fetch active products, ordered alphabetically.
     const products = await productRepository.find({
         where: {
             isActive: true,
@@ -39,28 +42,33 @@ export const getStockSummary = async (
         },
     });
 
-    const stockMovementRepository =
-        AppDataSource.getRepository(StockMovement);
+    // 2. Calculate stock for all products in one grouped query.
+    const stockResults = await stockMovementRepository
+        .createQueryBuilder("movement")
+        .select("movement.product_id", "productId")
+        .addSelect(
+            "COALESCE(SUM(movement.quantity), 0)",
+            "stock"
+        )
+        .groupBy("movement.product_id")
+        .getRawMany<{ productId: string; stock: string }>();
 
-    const summaries: StockSummary[] = [];
+    // 3. Store the results for quick lookup by product ID.
+    const stockByProductId = new Map<string, number>(
+        stockResults.map((result) => [
+            result.productId,
+            Number(result.stock),
+        ])
+    );
 
-    for (const product of products) {
-        const stockResult = await stockMovementRepository
-            .createQueryBuilder("movement")
-            .select(
-                "COALESCE(SUM(movement.quantity), 0)",
-                "stock"
-            )
-            .where("movement.product_id = :productId", {
-                productId: product.id,
-            })
-            .getRawOne();
-
-        const currentStock = Number(stockResult.stock);
+    // 4. Build the stock summary for each active product.
+    const summaries: StockSummary[] = products.map((product) => {
+        // Products without any movements start with zero stock.
+        const currentStock = stockByProductId.get(product.id) ?? 0;
 
         let status: StockSummary["status"];
 
-        if (currentStock === 0) {
+        if (currentStock <= 0) {
             status = "OUT_OF_STOCK";
         } else if (currentStock <= product.minimumStock) {
             status = "LOW_STOCK";
@@ -71,7 +79,7 @@ export const getStockSummary = async (
         const stockValue =
             currentStock * Number(product.buyingPrice);
 
-        summaries.push({
+        return {
             productId: product.id,
             productName: product.name,
             sku: product.sku,
@@ -81,16 +89,17 @@ export const getStockSummary = async (
             currentStock,
             stockValue: stockValue.toFixed(2),
             status,
-        });
+        };
+    });
+
+    // 5. Apply the optional status filter.
+    if (statusFilter) {
+        return summaries.filter(
+            (summary) => summary.status === statusFilter
+        );
     }
-        if (statusFilter) {
-            return summaries.filter(
-                (summary) => summary.status === statusFilter
-            );
-        }
 
-        return summaries;
-
+    return summaries;
 };
 
 export const createStockAdjustment = async (
