@@ -68,11 +68,7 @@ export class Product {
     @JoinColumn({ name: "category_id" })
     category!: Category;
 
-    @Column({
-        type: "uuid",
-    })
-    categoryId!: string;
-
+   
     @CreateDateColumn({
         name: "created_at",
     })

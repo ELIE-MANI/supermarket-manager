@@ -88,7 +88,7 @@ export const createProduct = async(
         minimumStock: minimumStock !== undefined ? Number(minimumStock) : 5,
         isActive: true,
         category,
-        categoryId
+        
     });
 
     const savedProduct = await productRepository.save(product);
@@ -283,7 +283,7 @@ export const updateProduct = async (
         product.sellingPrice = String(selling);
         product.minimumStock = minimum;
         product.category = category;
-        product.categoryId = category.id;
+        
 
         const savedProduct = await productRepository.save(product);
 
