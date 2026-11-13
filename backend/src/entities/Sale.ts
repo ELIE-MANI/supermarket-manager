@@ -8,6 +8,7 @@ import {
 } from "typeorm";
 
 import { Customer } from "./Customer";
+import { Business } from "./Business";
 
 export enum SalePaymentMethod {
     CASH = "CASH",
@@ -50,6 +51,18 @@ export class Sale {
         nullable: true,
     })
     notes!: string | null;
+
+
+    @Column({ name: "businessId", type: "uuid" })
+    businessId!: string;
+
+    @ManyToOne(() => Business, {
+        nullable: false,
+        onDelete: "RESTRICT",
+    })
+    @JoinColumn({ name: "businessId" })
+    business!: Business;
+
 
     @CreateDateColumn({
         name: "created_at",

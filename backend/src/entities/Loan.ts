@@ -5,6 +5,8 @@ import {
     PrimaryGeneratedColumn,
     UpdateDateColumn,
 } from "typeorm";
+import { JoinColumn, ManyToOne } from "typeorm";
+import { Business } from "./Business";
 
 export enum LoanStatus {
     ACTIVE = "ACTIVE",
@@ -69,6 +71,18 @@ export class Loan {
         nullable: true,
     })
     notes!: string | null;
+
+
+    @Column({ name: "businessId", type: "uuid" })
+    businessId!: string;
+
+    @ManyToOne(() => Business, {
+        nullable: false,
+        onDelete: "RESTRICT",
+    })
+    @JoinColumn({ name: "businessId" })
+    business!: Business;
+
 
     @CreateDateColumn({
         name: "created_at",

@@ -6,6 +6,9 @@ import {
     UpdateDateColumn,
 } from "typeorm";
 
+import { JoinColumn, ManyToOne } from "typeorm";
+import { Business } from "./Business";
+
 export enum ExpensePaymentMethod {
     CASH = "CASH",
     MTN_MOMO = "MTN_MOMO",
@@ -46,6 +49,18 @@ export class Expense {
         nullable: true,
     })
     notes!: string | null;
+
+
+    @Column({ name: "businessId", type: "uuid" })
+    businessId!: string;
+
+    @ManyToOne(() => Business, {
+        nullable: false,
+        onDelete: "RESTRICT",
+    })
+    @JoinColumn({ name: "businessId" })
+    business!: Business;
+
 
     @CreateDateColumn({
         name: "created_at",

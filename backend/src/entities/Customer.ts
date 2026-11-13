@@ -6,6 +6,9 @@ import {
     UpdateDateColumn,
 } from 'typeorm';
 
+import { JoinColumn, ManyToOne } from "typeorm";
+import { Business } from "./Business";
+
 @Entity("customers")
 export class Customer {
     @PrimaryGeneratedColumn("uuid")
@@ -22,6 +25,18 @@ export class Customer {
 
      @Column({type:"boolean", default: true})
      isActive!: boolean;
+
+
+    @Column({ name: "businessId", type: "uuid" })
+    businessId!: string;
+
+    @ManyToOne(() => Business, {
+        nullable: false,
+        onDelete: "RESTRICT",
+    })
+    @JoinColumn({ name: "businessId" })
+    business!: Business;
+
 
      @CreateDateColumn({name:"created_at"})
      createdAt!: Date;
