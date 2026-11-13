@@ -13,6 +13,9 @@ import { Customer } from "../entities/Customer";
 import { Expense } from "../entities/Expense";
 import { Loan } from "../entities/Loan";
 import { LoanPayment } from "../entities/LoanPayment";
+import { Business } from "../entities/Business";
+import { User } from "../entities/User";
+import { BusinessMembership } from "../entities/BusinessMembership";
 
 export const AppDataSource = new DataSource({
     type: "postgres",
@@ -33,7 +36,10 @@ export const AppDataSource = new DataSource({
         Customer,
         Expense,
         Loan,
-        LoanPayment
+        LoanPayment,
+        Business,
+        User,
+        BusinessMembership,
     ],
     migrations: ["dist/migrations/*.js"],
 
