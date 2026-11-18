@@ -1,10 +1,13 @@
-import { Between } from "typeorm";
 
 import { AppDataSource } from "../config/database";
+
 import { Sale } from "../entities/Sale";
 import { SaleItem } from "../entities/SaleItem";
 import { Expense } from "../entities/Expense";
-import { validateReportDateRange } from "../utils/validation";
+
+import {
+    parseFinancialDateRange,
+} from "./cash-flow.service";
 
 export interface ProfitReport {
     period: {
@@ -17,29 +20,34 @@ export interface ProfitReport {
     };
 
     costOfGoodsSold: string;
-
     grossProfit: string;
-
     grossProfitMargin: string;
-
     operatingExpenses: string;
-
     netProfit: string;
-
     netProfitMargin: string;
 }
 
-export async function getProfitReport(
-    startDate: string,
-    endDate: string
-): Promise<ProfitReport> {
-  validateReportDateRange(
-    startDate,
-    endDate
-);
+const toCents = (value: string | number): number =>
+    Math.round(Number(value) * 100);
 
-    const start = new Date(`${startDate}T00:00:00`);
-    const end = new Date(`${endDate}T23:59:59.999`);
+const formatMoney = (cents: number): string =>
+    (cents / 100).toFixed(2);
+
+export async function getProfitReport(
+    businessId: string,
+    startDateInput: string,
+    endDateInput: string
+): Promise<ProfitReport> {
+    const { startDate, endExclusive } =
+        parseFinancialDateRange(
+            startDateInput,
+            endDateInput
+        );
+
+    const dateParams = {
+        startDate,
+        endExclusive,
+    };
 
     const saleRepository =
         AppDataSource.getRepository(Sale);
@@ -50,92 +58,145 @@ export async function getProfitReport(
     const expenseRepository =
         AppDataSource.getRepository(Expense);
 
+    // ----------------------------------------------
+    // REVENUE
+    // ----------------------------------------------
+
     const revenueResult = await saleRepository
         .createQueryBuilder("sale")
         .select(
             "COALESCE(SUM(sale.totalAmount), 0)",
             "total"
         )
-        .where("sale.saleDate BETWEEN :start AND :end", {
-            start,
-            end,
-        })
-        .getRawOne();
+        .where(
+            "sale.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "sale.saleDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "sale.saleDate < :endExclusive",
+            dateParams
+        )
+        .getRawOne<{ total: string }>();
+
+    // ----------------------------------------------
+    // COST OF GOODS SOLD
+    // ----------------------------------------------
 
     const cogsResult = await saleItemRepository
-        .createQueryBuilder("saleItem")
-        .innerJoin("saleItem.sale", "sale")
+        .createQueryBuilder("item")
+        .innerJoin("item.sale", "sale")
         .select(
-            "COALESCE(SUM(saleItem.quantity * saleItem.unitCost), 0)",
+            `COALESCE(
+                SUM(
+                    item.quantity *
+                    CAST(item.unitCost AS NUMERIC)
+                ),
+                0
+            )`,
             "total"
         )
-        .where("sale.saleDate BETWEEN :start AND :end", {
-            start,
-            end,
-        })
-        .getRawOne();
+        .where(
+            "sale.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "sale.saleDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "sale.saleDate < :endExclusive",
+            dateParams
+        )
+        .getRawOne<{ total: string }>();
 
-    const expensesResult = await expenseRepository.find({
-        where: {
-            expenseDate: Between(start, end),
-        },
-    });
+    // ----------------------------------------------
+    // OPERATING EXPENSES
+    // ----------------------------------------------
 
-    const revenue = Number(
+    const expensesResult = await expenseRepository
+        .createQueryBuilder("expense")
+        .select(
+            "COALESCE(SUM(expense.amount), 0)",
+            "total"
+        )
+        .where(
+            "expense.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "expense.expenseDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "expense.expenseDate < :endExclusive",
+            dateParams
+        )
+        .getRawOne<{ total: string }>();
+
+    // ----------------------------------------------
+    // FINANCIAL CALCULATIONS
+    // ----------------------------------------------
+
+    const revenueCents = toCents(
         revenueResult?.total ?? 0
     );
 
-    const costOfGoodsSold = Number(
+    const costOfGoodsSoldCents = toCents(
         cogsResult?.total ?? 0
     );
 
-    const operatingExpenses =
-        expensesResult.reduce(
-            (total, expense) =>
-                total + Number(expense.amount),
-            0
-        );
+    const operatingExpensesCents = toCents(
+        expensesResult?.total ?? 0
+    );
 
-    const grossProfit =
-        revenue - costOfGoodsSold;
+    const grossProfitCents =
+        revenueCents - costOfGoodsSoldCents;
 
-    const netProfit =
-        grossProfit - operatingExpenses;
+    const netProfitCents =
+        grossProfitCents - operatingExpensesCents;
 
     const grossProfitMargin =
-        revenue === 0
+        revenueCents === 0
             ? 0
-            : (grossProfit / revenue) * 100;
+            : (grossProfitCents / revenueCents) * 100;
 
     const netProfitMargin =
-        revenue === 0
+        revenueCents === 0
             ? 0
-            : (netProfit / revenue) * 100;
+            : (netProfitCents / revenueCents) * 100;
+
+    // ----------------------------------------------
+    // RESPONSE
+    // ----------------------------------------------
 
     return {
         period: {
-            startDate,
-            endDate,
+            startDate: startDateInput,
+            endDate: endDateInput,
         },
 
         revenue: {
-            total: revenue.toFixed(2),
+            total: formatMoney(revenueCents),
         },
 
         costOfGoodsSold:
-            costOfGoodsSold.toFixed(2),
+            formatMoney(costOfGoodsSoldCents),
 
         grossProfit:
-            grossProfit.toFixed(2),
+            formatMoney(grossProfitCents),
 
         grossProfitMargin:
             grossProfitMargin.toFixed(2),
 
         operatingExpenses:
-            operatingExpenses.toFixed(2),
+            formatMoney(operatingExpensesCents),
 
         netProfit:
-            netProfit.toFixed(2),
+            formatMoney(netProfitCents),
 
         netProfitMargin:
             netProfitMargin.toFixed(2),

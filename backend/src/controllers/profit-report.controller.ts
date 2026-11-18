@@ -1,12 +1,18 @@
-import { Request, Response } from "express";
+
+import { Response } from "express";
+
+import { BusinessRequest } from "../middleware/require-business-access";
 
 import {
     getProfitReport,
 } from "../services/profit-report.service";
-import { getErrorMessage } from "../utils/api-error";
+
+import {
+    CashFlowValidationError,
+} from "../services/cash-flow.service";
 
 export async function getProfitReportController(
-    req: Request,
+    req: BusinessRequest,
     res: Response
 ) {
     try {
@@ -17,22 +23,28 @@ export async function getProfitReportController(
             typeof endDate !== "string"
         ) {
             return res.status(400).json({
-                message:
-                    "startDate and endDate are required",
+                message: "startDate and endDate are required",
             });
         }
 
         const report = await getProfitReport(
+            req.businessContext!.businessId,
             startDate,
             endDate
         );
 
         return res.status(200).json(report);
-    } catch (error) {
-        const message = getErrorMessage(error, "Failed to generate profit report");
+    } catch (error: unknown) {
+        if (error instanceof CashFlowValidationError) {
+            return res.status(400).json({
+                message: error.message,
+            });
+        }
 
-        return res.status(400).json({
-            message,
+        console.error("Profit report error:", error);
+
+        return res.status(500).json({
+            message: "Failed to generate profit report",
         });
     }
 }

@@ -1,24 +1,24 @@
-import { Request, Response } from "express";
 
-import {
-    getStockReport,
-} from "../services/stock-report.service";
-import { getErrorMessage } from "../utils/api-error";
+import { Response } from "express";
+
+import { BusinessRequest } from "../middleware/require-business-access";
+import { getStockReport } from "../services/stock-report.service";
 
 export async function getStockReportController(
-    _req: Request,
+    req: BusinessRequest,
     res: Response
 ) {
     try {
-        const report = await getStockReport();
+        const report = await getStockReport(
+            req.businessContext!.businessId
+        );
 
         return res.status(200).json(report);
-    } catch (error) {
-        const message = getErrorMessage(error, "Failed to generate stock report") ||
-            "An unexpected error occurred ";
+    } catch (error: unknown) {
+        console.error("Stock report error:", error);
 
         return res.status(500).json({
-            message,
+            message: "Failed to generate stock report",
         });
     }
 }

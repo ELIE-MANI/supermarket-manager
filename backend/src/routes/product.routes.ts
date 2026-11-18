@@ -9,23 +9,18 @@ import {
 } from "../controllers/product.controller";
 
 import { validateUuidParam } from "../utils/validate-uuid";
+import { authenticate } from "../middleware/authenticate";
+import { requireBusinessAccess } from "../middleware/require-business-access";
 
 const router = Router();
 
-router.post("/", createProduct);
+router.use(authenticate);
+router.use(requireBusinessAccess);
 
+router.post("/", createProduct);
 router.get("/", getProducts);
 
-router.put(
-    "/:id",
-    validateUuidParam("id"),
-    updateProduct
-);
-
-router.get(
-    "/:id",
-    validateUuidParam("id"),
-    getProductById
-);
+router.put("/:id", validateUuidParam("id"), updateProduct);
+router.get("/:id", validateUuidParam("id"), getProductById);
 
 export default router;

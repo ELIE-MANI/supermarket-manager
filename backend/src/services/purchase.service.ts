@@ -1,18 +1,25 @@
-import {DataSource} from "typeorm";
 
-import {Purchase, PaymentMethod} from "../entities/Purchase";
-import {PurchaseItem} from "../entities/PurchaseItem";
+import { DataSource } from "typeorm";
+import { validate as isUuid } from "uuid";
+
+import {
+    Purchase,
+    PaymentMethod,
+} from "../entities/Purchase";
+
+import { PurchaseItem } from "../entities/PurchaseItem";
 
 import {
     StockMovement,
     StockMovementType,
 } from "../entities/StockMovement";
-import {Product} from "../entities/Product";
+
+import { Product } from "../entities/Product";
 
 export interface CreatePurchaseItemInput {
     productId: string;
     quantity: number;
-    unitCost: string;
+    unitCost: string | number;
 }
 
 export interface CreatePurchaseInput {
@@ -21,105 +28,186 @@ export interface CreatePurchaseInput {
     notes?: string;
 }
 
+class PurchaseValidationError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "PurchaseValidationError";
+    }
+}
+
+class PurchaseProductNotFoundError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "PurchaseProductNotFoundError";
+    }
+}
+
 export const createPurchase = async (
     dataSource: DataSource,
+    businessId: string,
     input: CreatePurchaseInput
 ) => {
     return dataSource.transaction(async (manager) => {
-        if(!input.items || input.items.length === 0) {
-            throw new Error("Purchase must contain at least one item");
-        }
-    let totalAmount = 0;
-
-    const purchaseItemsData: Array<{
-        product: Product;
-        quantity: number;
-        unitCost: string;
-        totalCost: string;
-    }> = [];
-
-    for (const item of input.items){
-        if(!Number.isInteger(item.quantity) || item.quantity <= 0){
-            throw new Error(
-                "Quantity must be a positive whole number"
+        if (!Array.isArray(input.items) || input.items.length === 0) {
+            throw new PurchaseValidationError(
+                "Purchase must contain at least one item"
             );
         }
 
-        const unitCostNum = Number(item.unitCost);
-        if(!Number.isFinite(unitCostNum) || unitCostNum < 0){
-            throw new Error("unit cost must be a valid positive number");
+        // Use integer cents to avoid floating-point accumulation errors.
+        let totalCents = 0;
+
+        const purchaseItemsData: Array<{
+            product: Product;
+            quantity: number;
+            unitCost: string;
+            totalCost: string;
+        }> = [];
+
+        for (const item of input.items) {
+            if (
+                !item ||
+                typeof item !== "object" ||
+                !isUuid(item.productId)
+            ) {
+                throw new PurchaseValidationError(
+                    "Each purchase item must have a valid product ID"
+                );
+            }
+
+            if (
+                !Number.isSafeInteger(item.quantity) ||
+                item.quantity <= 0
+            ) {
+                throw new PurchaseValidationError(
+                    "Quantity must be a positive whole number"
+                );
+            }
+
+            if (
+                (typeof item.unitCost !== "string" &&
+                    typeof item.unitCost !== "number") ||
+                (typeof item.unitCost === "string" &&
+                    !item.unitCost.trim())
+            ) {
+                throw new PurchaseValidationError(
+                    "Unit cost must be a valid non-negative number"
+                );
+            }
+
+            const unitCostNumber = Number(item.unitCost);
+
+            if (
+                !Number.isFinite(unitCostNumber) ||
+                unitCostNumber < 0 ||
+                unitCostNumber > 9999999999.99
+            ) {
+                throw new PurchaseValidationError(
+                    "Unit cost must be a valid non-negative number"
+                );
+            }
+
+            const unitCostCents = Math.round(unitCostNumber * 100);
+            const itemCents = unitCostCents * item.quantity;
+
+            if (
+                !Number.isSafeInteger(itemCents) ||
+                itemCents > 999999999999
+            ) {
+                throw new PurchaseValidationError(
+                    "Purchase item total exceeds the allowed amount"
+                );
+            }
+
+            totalCents += itemCents;
+
+            if (
+                !Number.isSafeInteger(totalCents) ||
+                totalCents > 999999999999
+            ) {
+                throw new PurchaseValidationError(
+                    "Purchase total exceeds the allowed amount"
+                );
+            }
+
+            // Critical: only find products owned by this business.
+            const product = await manager.findOne(Product, {
+                where: {
+                    id: item.productId,
+                    businessId,
+                },
+                lock: {
+                    mode: "pessimistic_write",
+                },
+            });
+
+            if (!product) {
+                throw new PurchaseProductNotFoundError(
+                    `Product not found: ${item.productId}`
+                );
+            }
+
+            purchaseItemsData.push({
+                product,
+                quantity: item.quantity,
+                unitCost: (unitCostCents / 100).toFixed(2),
+                totalCost: (itemCents / 100).toFixed(2),
+            });
         }
 
-        const product = await manager.findOne(Product,{
-            where: {
-                id: item.productId
-            },
+        const purchaseRepository = manager.getRepository(Purchase);
+
+        const purchase = purchaseRepository.create({
+            businessId,
+            totalAmount: (totalCents / 100).toFixed(2),
+            paymentMethod: input.paymentMethod,
+            notes: input.notes ?? null,
         });
 
-        if(!product){
-            throw new Error(
-                `Product not found: ${item.productId}`
-            );
+        const savedPurchase = await purchaseRepository.save(purchase);
+
+        const purchaseItemRepository =
+            manager.getRepository(PurchaseItem);
+
+        const stockMovementRepository =
+            manager.getRepository(StockMovement);
+
+        for (const item of purchaseItemsData) {
+            const purchaseItem = purchaseItemRepository.create({
+                purchase: savedPurchase,
+                product: item.product,
+                quantity: item.quantity,
+                unitCost: item.unitCost,
+                totalCost: item.totalCost,
+            });
+
+            await purchaseItemRepository.save(purchaseItem);
+
+            const stockMovement = stockMovementRepository.create({
+                product: item.product,
+                quantity: item.quantity,
+                type: StockMovementType.PURCHASE,
+                notes: `Purchase ${savedPurchase.id}`,
+            });
+
+            await stockMovementRepository.save(stockMovement);
+
+            // Preserve existing behavior: latest purchase updates buying price.
+            item.product.buyingPrice = item.unitCost;
+
+            await manager.save(Product, item.product);
         }
 
-        const itemTotal = item.quantity * unitCostNum;
-
-        totalAmount += itemTotal;
-
-        purchaseItemsData.push({
-            product,
-            quantity: item.quantity,
-            unitCost: unitCostNum.toFixed(2),
-            totalCost: itemTotal.toFixed(2),
-        });
-    }
-   const purchaseRepository = manager.getRepository(Purchase);
-
-    const purchase = purchaseRepository.create({
-
-        totalAmount: totalAmount.toFixed(2),
-        paymentMethod: input.paymentMethod,
-        notes: input.notes ?? null,
+        return savedPurchase;
     });
-
-    const savedPurchase = await purchaseRepository.save(purchase);
-
-    const purchaseItemRepository = manager.getRepository(PurchaseItem);
-    const stockMovementRepository = manager.getRepository(StockMovement);
-
-    for (const item of purchaseItemsData){
-        const purchaseItem = purchaseItemRepository.create({
-            purchase: savedPurchase,
-            product: item.product,
-            quantity: item.quantity,
-            unitCost: item.unitCost,
-            totalCost: item.totalCost,
-        });
-        await purchaseItemRepository.save(purchaseItem);
-
-        const stockMovement = stockMovementRepository.create({
-            product: item.product,
-            quantity: item.quantity,
-            type: StockMovementType.PURCHASE,
-            notes: `Purchase ${savedPurchase.id}`,
-        });
-        await stockMovementRepository.save(stockMovement);
-        
-        item.product.buyingPrice = item.unitCost;
-
-        await manager.save(Product, item.product);
-    }
-
-    return savedPurchase
-        });
-    };
+};
 
 export const getPurchases = async (
-    dataSource: DataSource
+    dataSource: DataSource,
+    businessId: string
 ) => {
-    const purchaseRepository = dataSource.getRepository(Purchase);
-
-    return purchaseRepository.find({
+    return dataSource.getRepository(Purchase).find({
+        where: { businessId },
         order: {
             purchaseDate: "DESC",
         },
@@ -128,28 +216,25 @@ export const getPurchases = async (
 
 export const getPurchaseById = async (
     dataSource: DataSource,
+    businessId: string,
     purchaseId: string
 ) => {
-    const purchaseRepository =
-        dataSource.getRepository(Purchase);
-
-    const purchase = await purchaseRepository.findOne({
+    const purchase = await dataSource.getRepository(Purchase).findOne({
         where: {
             id: purchaseId,
+            businessId,
         },
     });
 
     if (!purchase) {
-        throw new Error("Purchase not found");
+        return null;
     }
 
-    const purchaseItemRepository =
-        dataSource.getRepository(PurchaseItem);
-
-    const items = await purchaseItemRepository.find({
+    const items = await dataSource.getRepository(PurchaseItem).find({
         where: {
             purchase: {
-                id: purchaseId,
+                id: purchase.id,
+                businessId,
             },
         },
         relations: {
@@ -162,4 +247,3 @@ export const getPurchaseById = async (
         items,
     };
 };
-

@@ -1,23 +1,27 @@
-import { Request, Response } from "express";
+
+import { Response } from "express";
+
+import { BusinessRequest } from "../middleware/require-business-access";
 
 import {
     getDebtReport,
 } from "../services/debt-report.service";
-import { getErrorMessage } from "../utils/api-error";
 
 export async function getDebtReportController(
-    _req: Request,
+    req: BusinessRequest,
     res: Response
 ) {
     try {
-        const report = await getDebtReport();
+        const report = await getDebtReport(
+            req.businessContext!.businessId
+        );
 
         return res.status(200).json(report);
-    } catch (error) {
-        const message = getErrorMessage(error, "Failed to generate debt report");   
+    } catch (error: unknown) {
+        console.error("Debt report error:", error);
 
         return res.status(500).json({
-            message,
+            message: "Failed to generate debt report",
         });
     }
 }

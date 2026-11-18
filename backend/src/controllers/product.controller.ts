@@ -1,228 +1,256 @@
-import {Request, Response} from "express";
+
+import { Response } from "express";
+import { validate as isUuid } from "uuid";
+
 import { AppDataSource } from "../config/database";
 import { Product } from "../entities/Product";
 import { Category } from "../entities/Category";
+import { BusinessRequest } from "../middleware/require-business-access";
 
 const productRepository = AppDataSource.getRepository(Product);
 const categoryRepository = AppDataSource.getRepository(Category);
 
+function isUniqueViolation(error: unknown): boolean {
+    if (!error || typeof error !== "object") return false;
 
-export const createProduct = async(
-    req:Request,
-    res:Response
-): Promise<void> =>{
-    try{
-        const{
+    const dbError = error as {
+        driverError?: { code?: string; constraint?: string };
+        code?: string;
+    };
+
+    return (
+        dbError.driverError?.code === "23505" ||
+        dbError.code === "23505"
+    );
+}
+
+function parsePrice(value: unknown): number | null {
+    if (
+        (typeof value !== "string" && typeof value !== "number") ||
+        (typeof value === "string" && !value.trim())
+    ) {
+        return null;
+    }
+
+    const parsed = Number(value);
+
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 9999999999.99) {
+        return null;
+    }
+
+    return parsed;
+}
+
+function parseMinimumStock(value: unknown): number | null {
+    if (value === undefined) return 5;
+
+    if (
+        (typeof value !== "string" && typeof value !== "number") ||
+        (typeof value === "string" && !value.trim())
+    ) {
+        return null;
+    }
+
+    const parsed = Number(value);
+
+    return Number.isSafeInteger(parsed) && parsed >= 0
+        ? parsed
+        : null;
+}
+
+function validateProductInput(body: unknown) {
+    const data =
+        body && typeof body === "object" && !Array.isArray(body)
+            ? body as Record<string, unknown>
+            : {};
+
+    const name =
+        typeof data.name === "string" ? data.name.trim() : "";
+
+    const sku =
+        typeof data.sku === "string" ? data.sku.trim() : "";
+
+    const barcode =
+        typeof data.barcode === "string" && data.barcode.trim()
+            ? data.barcode.trim()
+            : null;
+
+    const buyingPrice = parsePrice(data.buyingPrice);
+    const sellingPrice = parsePrice(data.sellingPrice);
+    const minimumStock = parseMinimumStock(data.minimumStock);
+
+    const categoryId =
+        typeof data.categoryId === "string"
+            ? data.categoryId
+            : "";
+
+    if (!name || !sku || !categoryId) {
+        return {
+            error:
+                "Name, SKU, buying price, selling price, and category ID are required",
+        };
+    }
+
+    if (name.length > 150 || sku.length > 50) {
+        return {
+            error: "Name or SKU exceeds the maximum allowed length",
+        };
+    }
+
+    if (barcode && barcode.length > 100) {
+        return {
+            error: "Barcode exceeds the maximum allowed length",
+        };
+    }
+
+    if (buyingPrice === null || sellingPrice === null) {
+        return {
+            error: "Prices must be valid non-negative numbers",
+        };
+    }
+
+    if (minimumStock === null) {
+        return {
+            error: "Minimum stock must be a non-negative integer",
+        };
+    }
+
+    if (!isUuid(categoryId)) {
+        return {
+            error: "Valid category ID is required",
+        };
+    }
+
+    return {
+        data: {
             name,
             sku,
             barcode,
-            buyingPrice,
-            sellingPrice,
+            buyingPrice: buyingPrice.toFixed(2),
+            sellingPrice: sellingPrice.toFixed(2),
             minimumStock,
-            categoryId
-        } = req.body;
+            categoryId,
+        },
+    };
+}
 
-        if(
-            !name ||
-            !sku ||
-            buyingPrice === undefined ||
-            sellingPrice === undefined ||
-            !categoryId
-        ){
-            res.status(400).json({
-                message:
-                "Name, SKU, buying price, selling price, and category ID are required"
-            });
+// CREATE PRODUCT
+export const createProduct = async (
+    req: BusinessRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const businessId = req.businessContext!.businessId;
+        const result = validateProductInput(req.body);
+
+        if (!result.data) {
+            res.status(400).json({ message: result.error });
             return;
         }
 
+        const data = result.data;
+
         const category = await categoryRepository.findOne({
-            where:{id : categoryId}
+            where: {
+                id: data.categoryId,
+                businessId,
+            },
         });
 
-        if(!category){
-            res.status(404).json({
-                message:"Category not found"
-            });
+        if (!category) {
+            res.status(404).json({ message: "Category not found" });
             return;
         }
 
         const existingSku = await productRepository.findOne({
-            where:{sku},
+            where: { businessId, sku: data.sku },
         });
 
-        if(existingSku){
+        if (existingSku) {
             res.status(409).json({
-                message:"Product with this SKU already exists"
+                message: "Product with this SKU already exists",
             });
             return;
         }
 
-        if(barcode){
+        if (data.barcode) {
             const existingBarcode = await productRepository.findOne({
-                where:{barcode},
+                where: { businessId, barcode: data.barcode },
             });
 
-            if(existingBarcode){
+            if (existingBarcode) {
                 res.status(409).json({
-                    message:"Product with this barcode already exists"
+                    message: "Product with this barcode already exists",
                 });
                 return;
             }
+        }
 
-    }
-
-    if (Number(buyingPrice) < 0 || Number(sellingPrice) < 0) {
-        res.status(400).json({
-            message: "Buying price and selling price must be non-negative numbers",
-        });
-        return;
-    }
-
-    const product = productRepository.create({
-        name,
-        sku,
-        barcode: barcode || null,
-        buyingPrice: String(buyingPrice),
-        sellingPrice: String(sellingPrice),
-        minimumStock: minimumStock !== undefined ? Number(minimumStock) : 5,
-        isActive: true,
-        category,
-        
-    });
-
-    const savedProduct = await productRepository.save(product);
-
-    res.status(201).json(savedProduct);
-} catch (error:any){
-    console.error("Error creating product:", error);
-    res.status(500).json({
-        message:"Failed to create product",
-    });
-}
-}
-
-export const getProducts = async(
-    _req:Request,
-    res:Response
-): Promise<void> =>{
-    try{
-        const products = await productRepository.find({
-            relations:{
-                category:true
-            },
-            order:{
-                name:"ASC"
-            },
+        const product = productRepository.create({
+            businessId,
+            name: data.name,
+            sku: data.sku,
+            barcode: data.barcode,
+            buyingPrice: data.buyingPrice,
+            sellingPrice: data.sellingPrice,
+            minimumStock: data.minimumStock,
+            isActive: true,
+            category,
         });
 
-        res.status(200).json(products);
-    } catch (error:any){
-        console.error("Error fetching products:", error);
-        res.status(500).json({
-            message:"Failed to fetch products",
-        });
-    }
+        const savedProduct = await productRepository.save(product);
 
-
-};
-
-export const getProductById = async(
-    req:Request,
-    res:Response
-): Promise<void> =>{
-    try{
-        const {id} = req.params;
-
-        const product = await productRepository.findOne({
-            where:{id: String(id)},
-            relations:{
-                category:true
-            }
-        });
-
-        if(!product){
-            res.status(404).json({
-                message:"Product not found"
+        res.status(201).json(savedProduct);
+    } catch (error: unknown) {
+        if (isUniqueViolation(error)) {
+            res.status(409).json({
+                message: "Product SKU or barcode already exists",
             });
             return;
         }
 
-        res.status(200).json(product);
-    } catch (error:any){
-        console.error("Error fetching product:", error);
+        console.error("Error creating product:", error);
         res.status(500).json({
-            message:"Failed to fetch product",
+            message: "Failed to create product",
         });
     }
-}
+};
 
-
-export const updateProduct = async (
-    req: Request,
+// GET ALL PRODUCTS
+export const getProducts = async (
+    req: BusinessRequest,
     res: Response
 ): Promise<void> => {
     try {
+        const businessId = req.businessContext!.businessId;
+
+        const products = await productRepository.find({
+            where: { businessId },
+            relations: { category: true },
+            order: { name: "ASC" },
+        });
+
+        res.status(200).json(products);
+    } catch (error: unknown) {
+        console.error("Error fetching products:", error);
+        res.status(500).json({
+            message: "Failed to fetch products",
+        });
+    }
+};
+
+// GET PRODUCT BY ID
+export const getProductById = async (
+    req: BusinessRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const businessId = req.businessContext!.businessId;
         const id = String(req.params.id);
 
-        const {
-            name,
-            sku,
-            barcode,
-            buyingPrice,
-            sellingPrice,
-            minimumStock,
-            categoryId,
-        } = req.body;
-
-        // 1. Validate required fields.
-        if (
-            typeof name !== "string" ||
-            !name.trim() ||
-            typeof sku !== "string" ||
-            !sku.trim() ||
-            buyingPrice === undefined ||
-            sellingPrice === undefined ||
-            !categoryId
-        ) {
-            res.status(400).json({
-                message:
-                    "Name, SKU, buying price, selling price, and category ID are required",
-            });
-            return;
-        }
-
-        // 2. Validate prices and minimum stock.
-        const buying = Number(buyingPrice);
-        const selling = Number(sellingPrice);
-        const minimum = Number(minimumStock);
-
-        if (
-            !Number.isFinite(buying) ||
-            !Number.isFinite(selling) ||
-            buying < 0 ||
-            selling < 0
-        ) {
-            res.status(400).json({
-                message: "Prices must be valid non-negative numbers",
-            });
-            return;
-        }
-
-        if (
-            minimumStock === undefined ||
-            !Number.isInteger(minimum) ||
-            minimum < 0
-        ) {
-            res.status(400).json({
-                message: "Minimum stock must be a non-negative integer",
-            });
-            return;
-        }
-
-        // 3. Find the product being edited.
         const product = await productRepository.findOne({
-            where: { id },
+            where: { id, businessId },
+            relations: { category: true },
         });
 
         if (!product) {
@@ -232,9 +260,59 @@ export const updateProduct = async (
             return;
         }
 
-        // 4. Prevent another product from using the same SKU.
+        res.status(200).json(product);
+    } catch (error: unknown) {
+        console.error("Error fetching product:", error);
+        res.status(500).json({
+            message: "Failed to fetch product",
+        });
+    }
+};
+
+// UPDATE PRODUCT
+export const updateProduct = async (
+    req: BusinessRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const businessId = req.businessContext!.businessId;
+        const id = String(req.params.id);
+        const result = validateProductInput(req.body);
+
+        if (!result.data) {
+            res.status(400).json({ message: result.error });
+            return;
+        }
+
+        const data = result.data;
+
+        const product = await productRepository.findOne({
+            where: { id, businessId },
+        });
+
+        if (!product) {
+            res.status(404).json({
+                message: "Product not found",
+            });
+            return;
+        }
+
+        const category = await categoryRepository.findOne({
+            where: {
+                id: data.categoryId,
+                businessId,
+            },
+        });
+
+        if (!category) {
+            res.status(404).json({
+                message: "Category not found",
+            });
+            return;
+        }
+
         const existingSku = await productRepository.findOne({
-            where: { sku: sku.trim() },
+            where: { businessId, sku: data.sku },
         });
 
         if (existingSku && existingSku.id !== id) {
@@ -244,15 +322,12 @@ export const updateProduct = async (
             return;
         }
 
-        // 5. Normalize the barcode and check for duplicates.
-        const normalizedBarcode =
-            typeof barcode === "string" && barcode.trim()
-                ? barcode.trim()
-                : null;
-
-        if (normalizedBarcode) {
+        if (data.barcode) {
             const existingBarcode = await productRepository.findOne({
-                where: { barcode: normalizedBarcode },
+                where: {
+                    businessId,
+                    barcode: data.barcode,
+                },
             });
 
             if (existingBarcode && existingBarcode.id !== id) {
@@ -263,34 +338,26 @@ export const updateProduct = async (
             }
         }
 
-        // 6. Verify that the selected category exists.
-        const category = await categoryRepository.findOne({
-            where: { id: String(categoryId) },
-        });
-
-        if (!category) {
-            res.status(404).json({
-                message: "Category not found",
-            });
-            return;
-        }
-
-        // 7. Update editable fields only.
-        product.name = name.trim();
-        product.sku = sku.trim();
-        product.barcode = normalizedBarcode;
-        product.buyingPrice = String(buying);
-        product.sellingPrice = String(selling);
-        product.minimumStock = minimum;
+        product.name = data.name;
+        product.sku = data.sku;
+        product.barcode = data.barcode;
+        product.buyingPrice = data.buyingPrice;
+        product.sellingPrice = data.sellingPrice;
+        product.minimumStock = data.minimumStock;
         product.category = category;
-        
 
         const savedProduct = await productRepository.save(product);
 
         res.status(200).json(savedProduct);
     } catch (error: unknown) {
-        console.error("Error updating product:", error);
+        if (isUniqueViolation(error)) {
+            res.status(409).json({
+                message: "Product SKU or barcode already exists",
+            });
+            return;
+        }
 
+        console.error("Error updating product:", error);
         res.status(500).json({
             message: "Failed to update product",
         });

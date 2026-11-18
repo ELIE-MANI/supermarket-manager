@@ -1,141 +1,139 @@
-import {Request, Response} from "express";
+
+import { Response } from "express";
+
 import {
     createSale,
     CreateSaleInput,
     getSales,
     getSaleById,
-}  from "../services/sale.service";  
+    SaleValidationError,
+} from "../services/sale.service";
+
 import { SalePaymentMethod } from "../entities/Sale";
-import { getErrorMessage } from "../utils/api-error";
+import { BusinessRequest } from "../middleware/require-business-access";
 
-export const createSaleController = async(
-    req: Request,
-    res: Response
-) => {
-    try {
-       const {
-        paymentMethod,
-        customerId,
-        items,
-        notes,
-       } = req.body;
-
-      if(!paymentMethod) {
-        return res.status(400).json({
-            message: "Payment method is required"
-        });
-      } 
-
-      if(
-        !Object.values(SalePaymentMethod).includes(paymentMethod)
-      ){
-        return res.status(400).json({
-        message:"Payment method must be either 'CASH', 'MTN_MOMO' or 'CREDIT'"        });
-      }
-
-      if(!Array.isArray(items) || items.length === 0){
-        return res.status(400).json({
-            message: "Sale must contain at least one item"
-        });
-      }
-
-
-      const saleInput: CreateSaleInput = {
-        paymentMethod,
-        customerId,
-        items,
-        notes,
-      };
-
-      const sale = await createSale(saleInput);
-
-      return res.status(201).json({
-        message: "Sale created successfully",
-        sale,
-      });
-
-   } catch (error) {
-    console.error("Error creating sale:", error);
-
-    const message = getErrorMessage(
-        error,
-        "Failed to create sale"
-    );
-
-    if (
-        message === "Sale must contain at least one item" ||
-        message === "Customer is required for credit sales" ||
-        message === "Customer not found or inactive" ||
-        message.startsWith("Product with id") ||
-        message.startsWith("Insufficient stock") ||
-        message.startsWith("Invalid selling price") ||
-        message.startsWith("Invalid buying price")
-    ) {
-        return res.status(400).json({
-            message,
-        });
-    }
-
-    return res.status(500).json({
-        message: "An unexpected error occurred",
-    });
-}
-}
-
-export const getSalesController = async (
-    req: Request,
+export const createSaleController = async (
+    req: BusinessRequest,
     res: Response
 ): Promise<void> => {
     try {
-        const sales = await getSales();
+        const businessId = req.businessContext!.businessId;
 
-        res.status(200).json(sales);
-    } catch (error) {
-        console.error("Error retrieving sales:", error);
+        const {
+            paymentMethod,
+            customerId,
+            items,
+            notes,
+        } = req.body ?? {};
 
-        const message = getErrorMessage(
-            error,
-            "Failed to retrieve sales"
-        );
+        if (!Object.values(SalePaymentMethod).includes(paymentMethod)) {
+            res.status(400).json({
+                message:
+                    "Payment method must be either 'CASH', 'MTN_MOMO' or 'CREDIT'",
+            });
+            return;
+        }
+
+        if (!Array.isArray(items) || items.length === 0) {
+            res.status(400).json({
+                message: "Sale must contain at least one item",
+            });
+            return;
+        }
+
+        if (
+            customerId !== undefined &&
+            customerId !== null &&
+            typeof customerId !== "string"
+        ) {
+            res.status(400).json({
+                message: "Customer ID must be a valid UUID",
+            });
+            return;
+        }
+
+        if (
+            notes !== undefined &&
+            notes !== null &&
+            typeof notes !== "string"
+        ) {
+            res.status(400).json({
+                message: "Notes must be a string",
+            });
+            return;
+        }
+
+        const saleInput: CreateSaleInput = {
+            paymentMethod,
+            customerId: customerId || undefined,
+            items,
+            notes: notes ?? undefined,
+        };
+
+        const sale = await createSale(businessId, saleInput);
+
+        res.status(201).json({
+            message: "Sale created successfully",
+            sale,
+        });
+    } catch (error: unknown) {
+        if (error instanceof SaleValidationError) {
+            res.status(400).json({
+                message: error.message,
+            });
+            return;
+        }
+
+        console.error("Error creating sale:", error);
 
         res.status(500).json({
-            message,
+            message: "Failed to create sale",
+        });
+    }
+};
+
+export const getSalesController = async (
+    req: BusinessRequest,
+    res: Response
+): Promise<void> => {
+    try {
+        const businessId = req.businessContext!.businessId;
+
+        const sales = await getSales(businessId);
+
+        res.status(200).json(sales);
+    } catch (error: unknown) {
+        console.error("Error retrieving sales:", error);
+
+        res.status(500).json({
+            message: "Failed to retrieve sales",
         });
     }
 };
 
 export const getSaleByIdController = async (
-    req: Request,
+    req: BusinessRequest,
     res: Response
 ): Promise<void> => {
     try {
-        const sale = await getSaleById(
-            req.params.id as string
-        );
+        const businessId = req.businessContext!.businessId;
+        const saleId = String(req.params.id);
 
-        res.status(200).json(sale);
-    } catch (error) {
-        console.error(
-            "Error retrieving sale:",
-            error
-        );
+        const sale = await getSaleById(businessId, saleId);
 
-        const message = getErrorMessage(
-            error,
-            "Failed to retrieve sale"
-        );
-
-        if (message === "Sale not found") {
+        if (!sale) {
             res.status(404).json({
-                message,
+                message: "Sale not found",
             });
-
             return;
         }
 
+        res.status(200).json(sale);
+    } catch (error: unknown) {
+        console.error("Error retrieving sale:", error);
+
         res.status(500).json({
-            message:
-                "An unexpected error occurred",
+            message: "Failed to retrieve sale",
         });
     }
 };

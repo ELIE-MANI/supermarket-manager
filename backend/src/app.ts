@@ -18,6 +18,9 @@ import profitReportRoutes from "./routes/profit-report.routes";
 import stockReportRoutes from "./routes/stock-report.routes";
 import debtReportRoutes from "./routes/debt-report.routes";
 import stockMovementReportRoutes from "./routes/stock-movement-report.routes";
+import authRoutes from "./routes/auth.routes";
+import meRoutes from "./routes/me.routes";
+import businessContextRoutes from "./routes/business-context.routes";
 
 const app = express();
 
@@ -28,6 +31,9 @@ app.use(
 );
 
 app.use(express.json());
+app.use("/api/me", meRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/business-context", businessContextRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/purchases", purchaseRoutes);
