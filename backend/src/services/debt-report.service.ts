@@ -1,8 +1,13 @@
+
 import { AppDataSource } from "../config/database";
 
 import { Customer } from "../entities/Customer";
 import { CustomerPayment } from "../entities/CustomerPayment";
-import { Sale } from "../entities/Sale";
+
+import {
+    Sale,
+    SalePaymentMethod,
+} from "../entities/Sale";
 
 import {
     Loan,
@@ -41,11 +46,18 @@ export interface DebtReport {
     };
 
     customers: CustomerDebtReport[];
-
     loans: LoanDebtReport[];
 }
 
-export async function getDebtReport(): Promise<DebtReport> {
+const toCents = (value: string | number): number =>
+    Math.round(Number(value) * 100);
+
+const formatMoney = (cents: number): string =>
+    (cents / 100).toFixed(2);
+
+export async function getDebtReport(
+    businessId: string
+): Promise<DebtReport> {
     const customerRepository =
         AppDataSource.getRepository(Customer);
 
@@ -58,195 +70,235 @@ export async function getDebtReport(): Promise<DebtReport> {
     const loanRepository =
         AppDataSource.getRepository(Loan);
 
-    const customers =
-        await customerRepository.find({
-            where: {
-                isActive: true,
-            },
-            order: {
-                name: "ASC",
-            },
-        });
+    // --------------------------------------------------
+    // 1. CUSTOMERS BELONGING TO THIS BUSINESS
+    // --------------------------------------------------
 
-    const customerReports: CustomerDebtReport[] = [];
+    const customers = await customerRepository.find({
+        where: {
+            businessId,
+            isActive: true,
+        },
+        order: {
+            name: "ASC",
+        },
+    });
 
-    for (const customer of customers) {
-        const creditSalesResult =
-            await saleRepository
-                .createQueryBuilder("sale")
-                .select(
-                    "COALESCE(SUM(sale.totalAmount), 0)",
-                    "total"
-                )
-                .where(
-                    "sale.customer_id = :customerId",
-                    {
-                        customerId: customer.id,
-                    }
-                )
-                .andWhere(
-                    "sale.paymentMethod = :paymentMethod",
-                    {
-                        paymentMethod: "CREDIT",
-                    }
-                )
-                .getRawOne();
+    // --------------------------------------------------
+    // 2. CREDIT SALES BY CUSTOMER
+    // --------------------------------------------------
 
-        const paymentsResult =
-            await customerPaymentRepository
-                .createQueryBuilder("payment")
-                .select(
-                    "COALESCE(SUM(payment.amount), 0)",
-                    "total"
-                )
-                .where(
-                    "payment.customer_id = :customerId",
-                    {
-                        customerId: customer.id,
-                    }
-                )
-                .getRawOne();
+    const creditSalesRows = await saleRepository
+        .createQueryBuilder("sale")
+        .innerJoin("sale.customer", "customer")
+        .select("customer.id", "customerId")
+        .addSelect(
+            "COALESCE(SUM(sale.totalAmount), 0)",
+            "total"
+        )
+        .where(
+            "sale.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "customer.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "sale.paymentMethod = :paymentMethod",
+            {
+                paymentMethod:
+                    SalePaymentMethod.CREDIT,
+            }
+        )
+        .groupBy("customer.id")
+        .getRawMany<{
+            customerId: string;
+            total: string;
+        }>();
 
-        const totalCreditSales =
-            Number(
-                creditSalesResult?.total ?? 0
-            );
+    const creditSalesMap = new Map<string, number>();
 
-        const totalPayments =
-            Number(
-                paymentsResult?.total ?? 0
-            );
-
-        const outstandingBalance =
-            totalCreditSales - totalPayments;
-
-        customerReports.push({
-            customerId: customer.id,
-            customerName: customer.name,
-            phone: customer.phone,
-
-            totalCreditSales:
-                totalCreditSales.toFixed(2),
-
-            totalPayments:
-                totalPayments.toFixed(2),
-
-            outstandingBalance:
-                outstandingBalance.toFixed(2),
-        });
+    for (const row of creditSalesRows) {
+        creditSalesMap.set(
+            row.customerId,
+            toCents(row.total)
+        );
     }
 
-    const loans =
-        await loanRepository.find({
-            order: {
-                loanDate: "DESC",
-            },
+    // --------------------------------------------------
+    // 3. CUSTOMER PAYMENTS
+    // --------------------------------------------------
+
+    const paymentRows = await customerPaymentRepository
+        .createQueryBuilder("payment")
+        .innerJoin("payment.customer", "customer")
+        .select("customer.id", "customerId")
+        .addSelect(
+            "COALESCE(SUM(payment.amount), 0)",
+            "total"
+        )
+        .where(
+            "customer.businessId = :businessId",
+            { businessId }
+        )
+        .groupBy("customer.id")
+        .getRawMany<{
+            customerId: string;
+            total: string;
+        }>();
+
+    const paymentMap = new Map<string, number>();
+
+    for (const row of paymentRows) {
+        paymentMap.set(
+            row.customerId,
+            toCents(row.total)
+        );
+    }
+
+    // --------------------------------------------------
+    // 4. CUSTOMER DEBT REPORT
+    // --------------------------------------------------
+
+    const customerReports: CustomerDebtReport[] =
+        customers.map((customer) => {
+            const creditCents =
+                creditSalesMap.get(customer.id) ?? 0;
+
+            const paymentCents =
+                paymentMap.get(customer.id) ?? 0;
+
+            const outstandingCents =
+                creditCents - paymentCents;
+
+            return {
+                customerId: customer.id,
+                customerName: customer.name,
+                phone: customer.phone,
+                totalCreditSales:
+                    formatMoney(creditCents),
+                totalPayments:
+                    formatMoney(paymentCents),
+                outstandingBalance:
+                    formatMoney(outstandingCents),
+            };
         });
+
+    // --------------------------------------------------
+    // 5. BUSINESS LOANS
+    // --------------------------------------------------
+
+    const loans = await loanRepository.find({
+        where: {
+            businessId,
+        },
+        order: {
+            loanDate: "DESC",
+        },
+    });
 
     const loanReports: LoanDebtReport[] =
         loans.map((loan) => {
-            const originalAmount =
-                Number(loan.amount);
+            const originalAmountCents =
+                toCents(loan.amount);
 
-            const totalPaid =
-                Number(loan.totalPaid);
+            const totalPaidCents =
+                toCents(loan.totalPaid);
 
-            const remainingBalance =
-                originalAmount - totalPaid;
+            const remainingBalanceCents =
+                originalAmountCents - totalPaidCents;
 
             return {
                 loanId: loan.id,
                 lender: loan.lender,
 
                 originalAmount:
-                    originalAmount.toFixed(2),
+                    formatMoney(originalAmountCents),
 
                 totalPaid:
-                    totalPaid.toFixed(2),
+                    formatMoney(totalPaidCents),
 
                 remainingBalance:
-                    remainingBalance.toFixed(2),
+                    formatMoney(remainingBalanceCents),
 
                 dueDate: loan.dueDate,
-
                 status: loan.status,
             };
         });
 
-    const totalCustomerCredit =
-        customerReports.reduce(
-            (total, customer) =>
-                total +
-                Number(customer.totalCreditSales),
-            0
-        );
+    // --------------------------------------------------
+    // 6. SUMMARY TOTALS
+    // --------------------------------------------------
 
-    const totalCustomerPayments =
-        customerReports.reduce(
-            (total, customer) =>
-                total +
-                Number(customer.totalPayments),
-            0
-        );
+    const customerTotals = customerReports.reduce(
+        (totals, customer) => {
+            totals.credit +=
+                toCents(customer.totalCreditSales);
 
-    const totalCustomerOutstanding =
-        customerReports.reduce(
-            (total, customer) =>
-                total +
-                Number(customer.outstandingBalance),
-            0
-        );
+            totals.payments +=
+                toCents(customer.totalPayments);
 
-    const totalBorrowed =
-        loanReports.reduce(
-            (total, loan) =>
-                total +
-                Number(loan.originalAmount),
-            0
-        );
+            totals.outstanding +=
+                toCents(customer.outstandingBalance);
 
-    const totalLoanPayments =
-        loanReports.reduce(
-            (total, loan) =>
-                total +
-                Number(loan.totalPaid),
-            0
-        );
+            return totals;
+        },
+        {
+            credit: 0,
+            payments: 0,
+            outstanding: 0,
+        }
+    );
 
-    const totalLoanOutstanding =
-        loanReports.reduce(
-            (total, loan) =>
-                total +
-                Number(loan.remainingBalance),
-            0
-        );
+    const loanTotals = loanReports.reduce(
+        (totals, loan) => {
+            totals.borrowed +=
+                toCents(loan.originalAmount);
+
+            totals.paid +=
+                toCents(loan.totalPaid);
+
+            totals.outstanding +=
+                toCents(loan.remainingBalance);
+
+            return totals;
+        },
+        {
+            borrowed: 0,
+            paid: 0,
+            outstanding: 0,
+        }
+    );
+
+    // --------------------------------------------------
+    // 7. FINAL RESPONSE
+    // --------------------------------------------------
 
     return {
         summary: {
             totalCustomerCredit:
-                totalCustomerCredit.toFixed(2),
+                formatMoney(customerTotals.credit),
 
             totalCustomerPayments:
-                totalCustomerPayments.toFixed(2),
+                formatMoney(customerTotals.payments),
 
             totalCustomerOutstanding:
-                totalCustomerOutstanding.toFixed(2),
+                formatMoney(customerTotals.outstanding),
 
-            totalLoans:
-                loanReports.length,
+            totalLoans: loanReports.length,
 
             totalBorrowed:
-                totalBorrowed.toFixed(2),
+                formatMoney(loanTotals.borrowed),
 
             totalLoanPayments:
-                totalLoanPayments.toFixed(2),
+                formatMoney(loanTotals.paid),
 
             totalLoanOutstanding:
-                totalLoanOutstanding.toFixed(2),
+                formatMoney(loanTotals.outstanding),
         },
 
         customers: customerReports,
-
         loans: loanReports,
     };
 }

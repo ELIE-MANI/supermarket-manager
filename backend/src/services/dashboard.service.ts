@@ -1,22 +1,19 @@
 import { AppDataSource } from "../config/database";
-import { Sale } from "../entities/Sale";
+
+import { Sale, SalePaymentMethod } from "../entities/Sale";
 import { SaleItem } from "../entities/SaleItem";
 import { Expense } from "../entities/Expense";
-import { Customer } from "../entities/Customer";
 import { CustomerPayment } from "../entities/CustomerPayment";
 import { StockMovement } from "../entities/StockMovement";
 import { Product } from "../entities/Product";
-import { Purchase } from "../entities/Purchase";
-import {
-    Loan,
-    LoanReceivingMethod,
-} from "../entities/Loan";
+
+import { Between } from "typeorm";
 
 import {
-    LoanPayment,
-    LoanPaymentMethod,
-} from "../entities/LoanPayment";
-import { Between } from "typeorm";
+    getCashFlowSummary,
+    parseFinancialDateRange,
+} from "./cash-flow.service";
+
 
 export interface DailyPerformance {
     date: string;
@@ -33,6 +30,7 @@ export interface TopSellingProduct {
     costOfGoodsSold: string;
     grossProfit: string;
 }
+
 export interface StockAlert {
     productId: string;
     productName: string;
@@ -42,6 +40,7 @@ export interface StockAlert {
     suggestedReorderQuantity: number;
     status: "LOW_STOCK" | "OUT_OF_STOCK";
 }
+
 export interface DashboardSummary {
     period: {
         startDate: string;
@@ -73,19 +72,19 @@ export interface DashboardSummary {
         netMovement: string;
     };
 
- credit: {
-    periodCreditSales: string;
-    periodCustomerPayments: string;
-    outstandingBalance: string;
-};
+    credit: {
+        periodCreditSales: string;
+        periodCustomerPayments: string;
+        outstandingBalance: string;
+    };
 
-stock: {
-    totalProducts: number;
-    lowStockProducts: number;
-    outOfStockProducts: number;
-    totalStockUnits: number;
-    stockValue: string;
-};
+    stock: {
+        totalProducts: number;
+        lowStockProducts: number;
+        outOfStockProducts: number;
+        totalStockUnits: number;
+        stockValue: string;
+    };
 
     recentSales: Sale[];
     dailyPerformance: DailyPerformance[];
@@ -93,74 +92,105 @@ stock: {
     stockAlerts: StockAlert[];
 }
 
+// ======================================================
+// HELPERS
+// ======================================================
 
+// PostgreSQL numeric values are returned as strings.
+// Calculate financial differences in integer cents.
+
+const toCents = (value: string | number): number => {
+    return Math.round(Number(value) * 100);
+};
+
+const formatMoney = (cents: number): string => {
+    return (cents / 100).toFixed(2);
+};
+
+// ======================================================
+// DASHBOARD SUMMARY
+// ======================================================
 
 export const getDashboardSummary = async (
+    businessId: string,
     startDateInput: string,
     endDateInput: string
 ): Promise<DashboardSummary> => {
-    const startDate = new Date(
-        `${startDateInput}T00:00:00.000`
-    );
 
-    const endDate = new Date(
-        `${endDateInput}T23:59:59.999`
-    );
+    // --------------------------------------------------
+    // 1. DATE VALIDATION
+    // --------------------------------------------------
 
-    if (
-        Number.isNaN(startDate.getTime()) ||
-        Number.isNaN(endDate.getTime())
-    ) {
-        throw new Error("Invalid start date or end date");
-    }
-
-    if (startDate > endDate) {
-        throw new Error(
-            "Start date cannot be after end date"
+    const { startDate, endExclusive } =
+        parseFinancialDateRange(
+            startDateInput,
+            endDateInput
         );
-    }
 
-    const saleRepository = AppDataSource.getRepository(Sale);
+    const dateParams = {
+        startDate,
+        endExclusive,
+    };
+
+    // --------------------------------------------------
+    // 2. REPOSITORIES
+    // --------------------------------------------------
+
+    const saleRepository =
+        AppDataSource.getRepository(Sale);
+
     const saleItemRepository =
         AppDataSource.getRepository(SaleItem);
+
     const expenseRepository =
         AppDataSource.getRepository(Expense);
+
     const customerPaymentRepository =
         AppDataSource.getRepository(CustomerPayment);
+
     const stockMovementRepository =
         AppDataSource.getRepository(StockMovement);
+
     const productRepository =
         AppDataSource.getRepository(Product);
 
     // --------------------------------------------------
-    // SALES
+    // 3. SALES SUMMARY
     // --------------------------------------------------
 
     const salesResult = await saleRepository
         .createQueryBuilder("sale")
         .select(
-            "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
+            "COALESCE(SUM(sale.totalAmount), 0)",
             "revenue"
         )
         .addSelect(
             "COUNT(sale.id)",
             "numberOfSales"
         )
-        .where("sale.saleDate >= :startDate", {
-            startDate,
+        .where("sale.businessId = :businessId", {
+            businessId,
         })
-        .andWhere("sale.saleDate <= :endDate", {
-            endDate,
-        })
-        .getRawOne();
+        .andWhere(
+            "sale.saleDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "sale.saleDate < :endExclusive",
+            dateParams
+        )
+        .getRawOne<{
+            revenue: string;
+            numberOfSales: string;
+        }>();
+
+    // --------------------------------------------------
+    // 4. COST OF GOODS SOLD
+    // --------------------------------------------------
 
     const cogsResult = await saleItemRepository
         .createQueryBuilder("item")
-        .innerJoin(
-            Sale,
-            "sale",
-            "sale.id = item.sale_id"
-        )
+        .innerJoin("item.sale", "sale")
         .select(
             `COALESCE(
                 SUM(
@@ -171,376 +201,564 @@ export const getDashboardSummary = async (
             )`,
             "cogs"
         )
-        .where("sale.saleDate >= :startDate", {
-            startDate,
+        .where("sale.businessId = :businessId", {
+            businessId,
         })
-        .andWhere("sale.saleDate <= :endDate", {
-            endDate,
-        })
-        .getRawOne();
+        .andWhere(
+            "sale.saleDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "sale.saleDate < :endExclusive",
+            dateParams
+        )
+        .getRawOne<{ cogs: string }>();
 
     // --------------------------------------------------
-    // EXPENSES
+    // 5. OPERATING EXPENSES
     // --------------------------------------------------
 
     const expensesResult = await expenseRepository
         .createQueryBuilder("expense")
         .select(
-            "COALESCE(SUM(CAST(expense.amount AS NUMERIC)), 0)",
+            "COALESCE(SUM(expense.amount), 0)",
             "total"
         )
-        .where(
+        .where("expense.businessId = :businessId", {
+            businessId,
+        })
+        .andWhere(
             "expense.expenseDate >= :startDate",
-            { startDate }
+            dateParams
         )
         .andWhere(
-            "expense.expenseDate <= :endDate",
-            { endDate }
+            "expense.expenseDate < :endExclusive",
+            dateParams
         )
-        .getRawOne();
+        .getRawOne<{ total: string }>();
 
     // --------------------------------------------------
-    // CREDIT
+    // 6. CREDIT SALES DURING SELECTED PERIOD
     // --------------------------------------------------
 
     const creditSalesResult = await saleRepository
         .createQueryBuilder("sale")
         .select(
-            "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
+            "COALESCE(SUM(sale.totalAmount), 0)",
             "total"
         )
-        .where("sale.paymentMethod = 'CREDIT'")
+        .where("sale.businessId = :businessId", {
+            businessId,
+        })
+        .andWhere(
+            "sale.paymentMethod = :paymentMethod",
+            {
+                paymentMethod: SalePaymentMethod.CREDIT,
+            }
+        )
         .andWhere(
             "sale.saleDate >= :startDate",
-            { startDate }
+            dateParams
         )
         .andWhere(
-            "sale.saleDate <= :endDate",
-            { endDate }
+            "sale.saleDate < :endExclusive",
+            dateParams
         )
-        .getRawOne();
+        .getRawOne<{ total: string }>();
+
+    // --------------------------------------------------
+    // 7. CUSTOMER PAYMENTS DURING SELECTED PERIOD
+    // --------------------------------------------------
 
     const paymentsResult =
         await customerPaymentRepository
             .createQueryBuilder("payment")
+            .innerJoin(
+                "payment.customer",
+                "customer"
+            )
             .select(
-                "COALESCE(SUM(CAST(payment.amount AS NUMERIC)), 0)",
+                "COALESCE(SUM(payment.amount), 0)",
                 "total"
             )
             .where(
-                "payment.paymentDate >= :startDate",
-                { startDate }
+                "customer.businessId = :businessId",
+                { businessId }
             )
             .andWhere(
-                "payment.paymentDate <= :endDate",
-                { endDate }
+                "payment.paymentDate >= :startDate",
+                dateParams
             )
-            .getRawOne();
+            .andWhere(
+                "payment.paymentDate < :endExclusive",
+                dateParams
+            )
+            .getRawOne<{ total: string }>();
 
-    const allCreditSalesResult =
-        await saleRepository
-            .createQueryBuilder("sale")
-            .select(
-                "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
-                "total"
-            )
-            .where("sale.paymentMethod = 'CREDIT'")
-            .getRawOne();
+    // --------------------------------------------------
+    // 8. ALL-TIME CREDIT SALES FOR THIS BUSINESS
+    // --------------------------------------------------
+
+    const allCreditSalesResult = await saleRepository
+        .createQueryBuilder("sale")
+        .select(
+            "COALESCE(SUM(sale.totalAmount), 0)",
+            "total"
+        )
+        .where("sale.businessId = :businessId", {
+            businessId,
+        })
+        .andWhere(
+            "sale.paymentMethod = :paymentMethod",
+            {
+                paymentMethod: SalePaymentMethod.CREDIT,
+            }
+        )
+        .getRawOne<{ total: string }>();
+
+    // --------------------------------------------------
+    // 9. ALL-TIME CUSTOMER PAYMENTS
+    // --------------------------------------------------
 
     const allCustomerPaymentsResult =
         await customerPaymentRepository
             .createQueryBuilder("payment")
+            .innerJoin(
+                "payment.customer",
+                "customer"
+            )
             .select(
-                "COALESCE(SUM(CAST(payment.amount AS NUMERIC)), 0)",
+                "COALESCE(SUM(payment.amount), 0)",
                 "total"
             )
-            .getRawOne();
+            .where(
+                "customer.businessId = :businessId",
+                { businessId }
+            )
+            .getRawOne<{ total: string }>();
 
     // --------------------------------------------------
-    // STOCK
+    // 10. STOCK SUMMARY
     // --------------------------------------------------
 
-    const totalProducts = await productRepository.count({
+    const productRows = await productRepository.find({
         where: {
+            businessId,
             isActive: true,
+        },
+        order: {
+            name: "ASC",
         },
     });
 
+    const totalProducts = productRows.length;
+
+    // Aggregate only stock movements belonging to
+    // products owned by the selected business.
+
     const stockRows = await stockMovementRepository
         .createQueryBuilder("movement")
-        .select("movement.product_id", "productId")
+        .innerJoin(
+            "movement.product",
+            "product"
+        )
+        .select(
+            "movement.product_id",
+            "productId"
+        )
         .addSelect(
             "COALESCE(SUM(movement.quantity), 0)",
             "stock"
         )
+        .where(
+            "product.businessId = :businessId",
+            { businessId }
+        )
         .groupBy("movement.product_id")
-        .getRawMany();
+        .getRawMany<{
+            productId: string;
+            stock: string;
+        }>();
 
-    const productRows = await productRepository.find({
-        where: {
-            isActive: true,
-        },
+    const stockMap = new Map<string, number>();
+
+    for (const row of stockRows) {
+        stockMap.set(
+            row.productId,
+            Number(row.stock)
+        );
+    }
+
+    let totalStockUnits = 0;
+    let stockValueCents = 0;
+    let lowStockProducts = 0;
+    let outOfStockProducts = 0;
+
+    const stockAlerts: StockAlert[] = [];
+
+    for (const product of productRows) {
+        const currentStock =
+            stockMap.get(product.id) ?? 0;
+
+        const minimumStock =
+            product.minimumStock;
+
+        totalStockUnits += currentStock;
+
+        stockValueCents +=
+            currentStock *
+            toCents(product.buyingPrice);
+
+        if (currentStock <= 0) {
+            outOfStockProducts++;
+
+            stockAlerts.push({
+                productId: product.id,
+                productName: product.name,
+                sku: product.sku,
+                currentStock,
+                minimumStock,
+                suggestedReorderQuantity:
+                    minimumStock,
+                status: "OUT_OF_STOCK",
+            });
+
+        } else if (currentStock <= minimumStock) {
+            lowStockProducts++;
+
+            stockAlerts.push({
+                productId: product.id,
+                productName: product.name,
+                sku: product.sku,
+                currentStock,
+                minimumStock,
+                suggestedReorderQuantity:
+                    minimumStock - currentStock,
+                status: "LOW_STOCK",
+            });
+        }
+    }
+
+    stockAlerts.sort((a, b) => {
+        if (a.status !== b.status) {
+            return a.status === "OUT_OF_STOCK"
+                ? -1
+                : 1;
+        }
+
+        return a.currentStock - b.currentStock;
     });
 
- let totalStockUnits = 0;
-let stockValue = 0;
-let lowStockProducts = 0;
-let outOfStockProducts = 0;
-
-const stockMap = new Map<string, number>();
-
-for (const row of stockRows) {
-    stockMap.set(
-        row.productId,
-        Number(row.stock)
-    );
-}
-
-
-const stockAlerts: StockAlert[] = [];
-
-for (const product of productRows) {
-    const stock = stockMap.get(product.id) ?? 0;
-    const minimumStock = product.minimumStock;
-
-    totalStockUnits += stock;
-
-    stockValue += stock * Number(product.buyingPrice);
-
-    if (stock <= 0) {
-        outOfStockProducts++;
-
-        stockAlerts.push({
-            productId: product.id,
-            productName: product.name,
-            sku: product.sku,
-            currentStock: stock,
-            minimumStock,
-            suggestedReorderQuantity: minimumStock,
-            status: "OUT_OF_STOCK",
-        });
-    } else if (stock <= minimumStock) {
-        lowStockProducts++;
-
-        stockAlerts.push({
-            productId: product.id,
-            productName: product.name,
-            sku: product.sku,
-            currentStock: stock,
-            minimumStock,
-            suggestedReorderQuantity: minimumStock - stock,
-            status: "LOW_STOCK",
-        });
-    }
-}
-
-// Show out-of-stock products first, then the lowest stock levels.
-stockAlerts.sort((a, b) => {
-    if (a.status !== b.status) {
-        return a.status === "OUT_OF_STOCK" ? -1 : 1;
-    }
-
-    return a.currentStock - b.currentStock;
-});
-
     // --------------------------------------------------
-    // CALCULATIONS
+    // 11. FINANCIAL CALCULATIONS
     // --------------------------------------------------
 
-    const revenue = Number(
+    const revenueCents = toCents(
         salesResult?.revenue ?? 0
     );
 
-    const costOfGoodsSold = Number(
+    const costOfGoodsSoldCents = toCents(
         cogsResult?.cogs ?? 0
     );
 
-    const totalExpenses = Number(
+    const expensesCents = toCents(
         expensesResult?.total ?? 0
     );
 
-    const grossProfit =
-        revenue - costOfGoodsSold;
+    const grossProfitCents =
+        revenueCents - costOfGoodsSoldCents;
 
-    const netProfit =
-        grossProfit - totalExpenses;
+    const netProfitCents =
+        grossProfitCents - expensesCents;
 
-    const totalCreditSales = Number(
+    const totalCreditSalesCents = toCents(
         allCreditSalesResult?.total ?? 0
     );
 
-    const totalCustomerPayments = Number(
+    const totalCustomerPaymentsCents = toCents(
         allCustomerPaymentsResult?.total ?? 0
     );
 
-    const outstandingBalance =
-        totalCreditSales -
-        totalCustomerPayments;
+    const outstandingBalanceCents =
+        totalCreditSalesCents -
+        totalCustomerPaymentsCents;
 
     // --------------------------------------------------
-    // CASH & MTN MOMO
+    // 12. CASH FLOW
     // --------------------------------------------------
 
-    const cashFlow = await getPaymentMethodMovement(
-        "CASH",
-        startDate,
-        endDate
+    // Reuse the secured cash-flow service so both
+    // endpoints use the same financial calculations.
+
+    const cashFlowSummary = await getCashFlowSummary(
+        businessId,
+        startDateInput,
+        endDateInput
     );
 
-    const momoFlow = await getPaymentMethodMovement(
-        "MTN_MOMO",
-        startDate,
-        endDate
-    );
+    const cashFlow = {
+        totalIn: cashFlowSummary.cash.totalIn,
+        totalOut: cashFlowSummary.cash.totalOut,
+        netMovement:
+            cashFlowSummary.cash.netMovement,
+    };
+
+    const momoFlow = {
+        totalIn: cashFlowSummary.mtnMomo.totalIn,
+        totalOut: cashFlowSummary.mtnMomo.totalOut,
+        netMovement:
+            cashFlowSummary.mtnMomo.netMovement,
+    };
 
     // --------------------------------------------------
-// DAILY SALES PERFORMANCE
-// --------------------------------------------------
+    // 13. DAILY SALES PERFORMANCE
+    // --------------------------------------------------
 
-const dailySalesResult = await saleRepository
-    .createQueryBuilder("sale")
-    .select("DATE(sale.saleDate)", "date")
-    .addSelect(
-        "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
-        "revenue"
-    )
-    .where("sale.saleDate >= :startDate", {
-        startDate,
-    })
-    .andWhere("sale.saleDate <= :endDate", {
-        endDate,
-    })
-    .groupBy("DATE(sale.saleDate)")
-    .orderBy("DATE(sale.saleDate)", "ASC")
-    .getRawMany();
+    const dailySalesResult = await saleRepository
+        .createQueryBuilder("sale")
+        .select(
+            "DATE(sale.saleDate)",
+            "date"
+        )
+        .addSelect(
+            "COALESCE(SUM(sale.totalAmount), 0)",
+            "revenue"
+        )
+        .where(
+            "sale.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "sale.saleDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "sale.saleDate < :endExclusive",
+            dateParams
+        )
+        .groupBy("DATE(sale.saleDate)")
+        .orderBy(
+            "DATE(sale.saleDate)",
+            "ASC"
+        )
+        .getRawMany<{
+            date: string;
+            revenue: string;
+        }>();
 
-// DAILY COGS PERFORMANCE (grouped by sale date)
-const dailyCogsResult = await saleItemRepository
-    .createQueryBuilder("item")
-    .innerJoin(
-        Sale,
-        "sale",
-        "sale.id = item.sale_id"
-    )
-    .select("DATE(sale.saleDate)", "date")
-    .addSelect(
-        `COALESCE(
-            SUM(
-                item.quantity *
-                CAST(item.unitCost AS NUMERIC)
-            ),
-            0
-        )`,
-        "cogs"
-    )
-    .where("sale.saleDate >= :startDate", {
-        startDate,
-    })
-    .andWhere("sale.saleDate <= :endDate", {
-        endDate,
-    })
-    .groupBy("DATE(sale.saleDate)")
-    .orderBy("DATE(sale.saleDate)", "ASC")
-    .getRawMany();
+    // --------------------------------------------------
+    // 14. DAILY COST OF GOODS SOLD
+    // --------------------------------------------------
 
-const dailyCogsMap = new Map<string, number>();
+    const dailyCogsResult = await saleItemRepository
+        .createQueryBuilder("item")
+        .innerJoin("item.sale", "sale")
+        .select(
+            "DATE(sale.saleDate)",
+            "date"
+        )
+        .addSelect(
+            `COALESCE(
+                SUM(
+                    item.quantity *
+                    CAST(item.unitCost AS NUMERIC)
+                ),
+                0
+            )`,
+            "cogs"
+        )
+        .where(
+            "sale.businessId = :businessId",
+            { businessId }
+        )
+        .andWhere(
+            "sale.saleDate >= :startDate",
+            dateParams
+        )
+        .andWhere(
+            "sale.saleDate < :endExclusive",
+            dateParams
+        )
+        .groupBy("DATE(sale.saleDate)")
+        .orderBy(
+            "DATE(sale.saleDate)",
+            "ASC"
+        )
+        .getRawMany<{
+            date: string;
+            cogs: string;
+        }>();
 
-for (const row of dailyCogsResult) {
-    const date = String(row.date).slice(0, 10);
+    const dailyCogsMap = new Map<string, number>();
 
-    dailyCogsMap.set(
-        date,
-        Number(row.cogs ?? 0)
-    );
-}
-
-const dailyPerformance: DailyPerformance[] =
-    dailySalesResult.map((row) => {
+    for (const row of dailyCogsResult) {
         const date = String(row.date).slice(0, 10);
-        const revenue = Number(row.revenue ?? 0);
-        const costOfGoodsSold =
-            dailyCogsMap.get(date) ?? 0;
 
-        return {
+        dailyCogsMap.set(
             date,
-            revenue: revenue.toFixed(2),
-            costOfGoodsSold:
-                costOfGoodsSold.toFixed(2),
-            grossProfit: (
-                revenue - costOfGoodsSold
-            ).toFixed(2),
-        };
-    });
+            toCents(row.cogs ?? 0)
+        );
+    }
+
+    const dailyPerformance: DailyPerformance[] =
+        dailySalesResult.map((row) => {
+            const date =
+                String(row.date).slice(0, 10);
+
+            const dailyRevenueCents =
+                toCents(row.revenue ?? 0);
+
+            const dailyCostCents =
+                dailyCogsMap.get(date) ?? 0;
+
+            return {
+                date,
+                revenue:
+                    formatMoney(dailyRevenueCents),
+                costOfGoodsSold:
+                    formatMoney(dailyCostCents),
+                grossProfit:
+                    formatMoney(
+                        dailyRevenueCents -
+                        dailyCostCents
+                    ),
+            };
+        });
+
     // --------------------------------------------------
-    // RECENT SALES
+    // 15. RECENT SALES
     // --------------------------------------------------
 
     const recentSales = await saleRepository.find({
-    where: {
-        saleDate: Between(startDate, endDate),
-    },
-    relations: {
-        customer: true,
-    },
-    order: {
-        saleDate: "DESC",
-    },
-    take: 5,
-});
-
-const topSellingProductsResult = await saleItemRepository
-    .createQueryBuilder("item")
-    .innerJoin("item.sale", "sale")
-    .innerJoin("item.product", "product")
-    .select("product.id", "productId")
-    .addSelect("product.name", "productName")
-    .addSelect(
-        "COALESCE(SUM(item.quantity), 0)",
-        "quantitySold"
-    )
-    .addSelect(
-        "COALESCE(SUM(CAST(item.totalPrice AS NUMERIC)), 0)",
-        "revenue"
-    )
-    .addSelect(
-        `COALESCE(
-            SUM(item.quantity * CAST(item.unitCost AS NUMERIC)),
-            0
-        )`,
-        "costOfGoodsSold"
-    )
-    .addSelect(
-        `COALESCE(
-            SUM(
-                CAST(item.totalPrice AS NUMERIC) -
-                (item.quantity * CAST(item.unitCost AS NUMERIC))
+        where: {
+            businessId,
+            saleDate: Between(
+                startDate,
+                new Date(
+                    endExclusive.getTime() - 1
+                )
             ),
-            0
-        )`,
-        "grossProfit"
-    )
-    .where("sale.saleDate >= :startDate", { startDate })
-    .andWhere("sale.saleDate <= :endDate", { endDate })
-    .groupBy("product.id")
-    .addGroupBy("product.name")
-    .orderBy("SUM(item.quantity)", "DESC")
-    .addOrderBy(
-        "SUM(CAST(item.totalPrice AS NUMERIC))",
-        "DESC"
-    )
-    .limit(5)
-    .getRawMany();
+        },
+        relations: {
+            customer: true,
+        },
+        order: {
+            saleDate: "DESC",
+        },
+        take: 5,
+    });
+
+    // --------------------------------------------------
+    // 16. TOP SELLING PRODUCTS
+    // --------------------------------------------------
+
+    const topSellingProductsResult =
+        await saleItemRepository
+            .createQueryBuilder("item")
+            .innerJoin(
+                "item.sale",
+                "sale"
+            )
+            .innerJoin(
+                "item.product",
+                "product"
+            )
+            .select(
+                "product.id",
+                "productId"
+            )
+            .addSelect(
+                "product.name",
+                "productName"
+            )
+            .addSelect(
+                "COALESCE(SUM(item.quantity), 0)",
+                "quantitySold"
+            )
+            .addSelect(
+                "COALESCE(SUM(item.totalPrice), 0)",
+                "revenue"
+            )
+            .addSelect(
+                `COALESCE(
+                    SUM(
+                        item.quantity *
+                        CAST(item.unitCost AS NUMERIC)
+                    ),
+                    0
+                )`,
+                "costOfGoodsSold"
+            )
+            .addSelect(
+                `COALESCE(
+                    SUM(
+                        CAST(item.totalPrice AS NUMERIC) -
+                        (
+                            item.quantity *
+                            CAST(item.unitCost AS NUMERIC)
+                        )
+                    ),
+                    0
+                )`,
+                "grossProfit"
+            )
+            .where(
+                "sale.businessId = :businessId",
+                { businessId }
+            )
+            .andWhere(
+                "product.businessId = :businessId",
+                { businessId }
+            )
+            .andWhere(
+                "sale.saleDate >= :startDate",
+                dateParams
+            )
+            .andWhere(
+                "sale.saleDate < :endExclusive",
+                dateParams
+            )
+            .groupBy("product.id")
+            .addGroupBy("product.name")
+            .orderBy(
+                "SUM(item.quantity)",
+                "DESC"
+            )
+            .addOrderBy(
+                "SUM(item.totalPrice)",
+                "DESC"
+            )
+            .limit(5)
+            .getRawMany<{
+                productId: string;
+                productName: string;
+                quantitySold: string;
+                revenue: string;
+                costOfGoodsSold: string;
+                grossProfit: string;
+            }>();
+
     const topSellingProducts: TopSellingProduct[] =
-    topSellingProductsResult.map((row) => ({
-        productId: row.productId,
-        productName: row.productName,
-        quantitySold: Number(row.quantitySold),
-        revenue: Number(row.revenue ?? 0).toFixed(2),
-        costOfGoodsSold: Number(
-            row.costOfGoodsSold ?? 0
-        ).toFixed(2),
-        grossProfit: Number(row.grossProfit ?? 0).toFixed(2),
-    }));
+        topSellingProductsResult.map((row) => ({
+            productId: row.productId,
+            productName: row.productName,
+            quantitySold:
+                Number(row.quantitySold),
+            revenue:
+                formatMoney(toCents(row.revenue)),
+            costOfGoodsSold:
+                formatMoney(
+                    toCents(row.costOfGoodsSold)
+                ),
+            grossProfit:
+                formatMoney(
+                    toCents(row.grossProfit)
+                ),
+        }));
+
+    // --------------------------------------------------
+    // 17. FINAL DASHBOARD RESPONSE
+    // --------------------------------------------------
 
     return {
         period: {
@@ -549,209 +767,61 @@ const topSellingProductsResult = await saleItemRepository
         },
 
         sales: {
-            revenue: revenue.toFixed(2),
+            revenue:
+                formatMoney(revenueCents),
             costOfGoodsSold:
-                costOfGoodsSold.toFixed(2),
+                formatMoney(costOfGoodsSoldCents),
             grossProfit:
-                grossProfit.toFixed(2),
-            numberOfSales: Number(
-                salesResult?.numberOfSales ?? 0
-            ),
+                formatMoney(grossProfitCents),
+            numberOfSales:
+                Number(
+                    salesResult?.numberOfSales ?? 0
+                ),
         },
 
         expenses: {
-            total: totalExpenses.toFixed(2),
+            total:
+                formatMoney(expensesCents),
         },
 
-        netProfit: netProfit.toFixed(2),
+        netProfit:
+            formatMoney(netProfitCents),
 
         cash: cashFlow,
 
         mtnMomo: momoFlow,
 
-       credit: {
-    periodCreditSales:
-        Number(creditSalesResult?.total ?? 0).toFixed(2),
-    periodCustomerPayments:
-        Number(paymentsResult?.total ?? 0).toFixed(2),
-    outstandingBalance:
-        outstandingBalance.toFixed(2),
-},
+        credit: {
+            periodCreditSales:
+                formatMoney(
+                    toCents(
+                        creditSalesResult?.total ?? 0
+                    )
+                ),
+            periodCustomerPayments:
+                formatMoney(
+                    toCents(
+                        paymentsResult?.total ?? 0
+                    )
+                ),
+            outstandingBalance:
+                formatMoney(
+                    outstandingBalanceCents
+                ),
+        },
 
         stock: {
-    totalProducts,
-    lowStockProducts,
-    outOfStockProducts,
-    totalStockUnits,
-    stockValue: stockValue.toFixed(2),
-    },
+            totalProducts,
+            lowStockProducts,
+            outOfStockProducts,
+            totalStockUnits,
+            stockValue:
+                formatMoney(stockValueCents),
+        },
+
         recentSales,
         dailyPerformance,
         topSellingProducts,
         stockAlerts,
-    };
-};
-
-const getPaymentMethodMovement = async (
-    paymentMethod: "CASH" | "MTN_MOMO",
-    startDate: Date,
-    endDate: Date
-) => {
-    const saleRepository = AppDataSource.getRepository(Sale);
-    const customerPaymentRepository =
-        AppDataSource.getRepository(CustomerPayment);
-    const purchaseRepository =
-        AppDataSource.getRepository(Purchase);
-    const expenseRepository =
-        AppDataSource.getRepository(Expense);
-    const loanRepository =
-        AppDataSource.getRepository(Loan);
-    const loanPaymentRepository =
-        AppDataSource.getRepository(LoanPayment);
-
-    // 1. Sales received through this payment method.
-    const salesResult = await saleRepository
-        .createQueryBuilder("sale")
-        .select(
-            "COALESCE(SUM(CAST(sale.totalAmount AS NUMERIC)), 0)",
-            "total"
-        )
-        .where("sale.paymentMethod = :paymentMethod", {
-            paymentMethod,
-        })
-        .andWhere("sale.saleDate >= :startDate", {
-            startDate,
-        })
-        .andWhere("sale.saleDate <= :endDate", {
-            endDate,
-        })
-        .getRawOne();
-
-    // 2. Payments received from customers who owe the business.
-    const customerPaymentsResult =
-        await customerPaymentRepository
-            .createQueryBuilder("payment")
-            .select(
-                "COALESCE(SUM(CAST(payment.amount AS NUMERIC)), 0)",
-                "total"
-            )
-            .where("payment.paymentMethod = :paymentMethod", {
-                paymentMethod,
-            })
-            .andWhere("payment.paymentDate >= :startDate", {
-                startDate,
-            })
-            .andWhere("payment.paymentDate <= :endDate", {
-                endDate,
-            })
-            .getRawOne();
-
-    // 3. Purchases paid using this payment method.
-    const purchasesResult =
-        await purchaseRepository
-            .createQueryBuilder("purchase")
-            .select(
-                "COALESCE(SUM(CAST(purchase.totalAmount AS NUMERIC)), 0)",
-                "total"
-            )
-            .where("purchase.paymentMethod = :paymentMethod", {
-                paymentMethod,
-            })
-            .andWhere("purchase.purchaseDate >= :startDate", {
-                startDate,
-            })
-            .andWhere("purchase.purchaseDate <= :endDate", {
-                endDate,
-            })
-            .getRawOne();
-
-    // 4. Operating expenses paid using this payment method.
-    const expensesResult =
-        await expenseRepository
-            .createQueryBuilder("expense")
-            .select(
-                "COALESCE(SUM(CAST(expense.amount AS NUMERIC)), 0)",
-                "total"
-            )
-            .where("expense.paymentMethod = :paymentMethod", {
-                paymentMethod,
-            })
-            .andWhere("expense.expenseDate >= :startDate", {
-                startDate,
-            })
-            .andWhere("expense.expenseDate <= :endDate", {
-                endDate,
-            })
-            .getRawOne();
-
-    // 5. Loans received are financing inflows, not revenue.
-    const loansReceivedResult = await loanRepository
-        .createQueryBuilder("loan")
-        .select(
-            "COALESCE(SUM(CAST(loan.amount AS NUMERIC)), 0)",
-            "total"
-        )
-        .where("loan.paymentMethod = :paymentMethod", {
-            paymentMethod:
-                paymentMethod === "CASH"
-                    ? LoanReceivingMethod.CASH
-                    : LoanReceivingMethod.MTN_MOMO,
-        })
-        .andWhere("loan.loanDate >= :startDate", {
-            startDate,
-        })
-        .andWhere("loan.loanDate <= :endDate", {
-            endDate,
-        })
-        .getRawOne();
-
-    // 6. Loan repayments are financing outflows, not operating expenses.
-    const loanPaymentsResult = await loanPaymentRepository
-        .createQueryBuilder("payment")
-        .select(
-            "COALESCE(SUM(CAST(payment.amount AS NUMERIC)), 0)",
-            "total"
-        )
-        .where("payment.paymentMethod = :paymentMethod", {
-            paymentMethod:
-                paymentMethod === "CASH"
-                    ? LoanPaymentMethod.CASH
-                    : LoanPaymentMethod.MTN_MOMO,
-        })
-        .andWhere("payment.paymentDate >= :startDate", {
-            startDate,
-        })
-        .andWhere("payment.paymentDate <= :endDate", {
-            endDate,
-        })
-        .getRawOne();
-
-    const sales = Number(salesResult?.total ?? 0);
-    const customerPayments = Number(
-        customerPaymentsResult?.total ?? 0
-    );
-    const purchases = Number(purchasesResult?.total ?? 0);
-    const expenses = Number(expensesResult?.total ?? 0);
-    const loansReceived = Number(
-        loansReceivedResult?.total ?? 0
-    );
-    const loanPayments = Number(
-        loanPaymentsResult?.total ?? 0
-    );
-
-    const totalIn =
-        sales +
-        customerPayments +
-        loansReceived;
-
-    const totalOut =
-        purchases +
-        expenses +
-        loanPayments;
-
-    return {
-        totalIn: totalIn.toFixed(2),
-        totalOut: totalOut.toFixed(2),
-        netMovement: (totalIn - totalOut).toFixed(2),
     };
 };

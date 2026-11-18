@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -5,7 +6,13 @@ import {
     getExpensesController,
 } from "../controllers/expense.controller";
 
+import { authenticate } from "../middleware/authenticate";
+import { requireBusinessAccess } from "../middleware/require-business-access";
+
 const expenseRoutes = Router();
+
+expenseRoutes.use(authenticate);
+expenseRoutes.use(requireBusinessAccess);
 
 expenseRoutes.post("/", createExpenseController);
 expenseRoutes.get("/", getExpensesController);

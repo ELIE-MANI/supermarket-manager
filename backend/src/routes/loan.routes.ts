@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -5,16 +6,22 @@ import {
     getLoansController,
     getLoanByIdController,
     createLoanPaymentController,
-    getLoanPaymentsController
+    getLoanPaymentsController,
 } from "../controllers/loan.controller";
 
 import { validateUuidParam } from "../utils/validate-uuid";
+import { authenticate } from "../middleware/authenticate";
+import { requireBusinessAccess } from "../middleware/require-business-access";
 
 const loanRoutes = Router();
 
-loanRoutes.post("/", createLoanController);
+loanRoutes.use(authenticate);
+loanRoutes.use(requireBusinessAccess);
 
+loanRoutes.post("/", createLoanController);
 loanRoutes.get("/", getLoansController);
+
+loanRoutes.post("/payments", createLoanPaymentController);
 
 loanRoutes.get(
     "/:id/payments",
@@ -26,11 +33,6 @@ loanRoutes.get(
     "/:id",
     validateUuidParam("id"),
     getLoanByIdController
-);
-
-loanRoutes.post(
-    "/payments",
-    createLoanPaymentController
 );
 
 export default loanRoutes;

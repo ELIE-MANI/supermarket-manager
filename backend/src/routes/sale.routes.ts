@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -6,22 +7,23 @@ import {
     getSalesController,
 } from "../controllers/sale.controller";
 
-import { validateBodyUuid } from "../middleware/validate-body-uuid";
+import { authenticate } from "../middleware/authenticate";
+import { requireBusinessAccess } from "../middleware/require-business-access";
+import { validateUuidParam } from "../utils/validate-uuid";
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireBusinessAccess);
 
 router.get("/", getSalesController);
 
 router.get(
     "/:id",
-    validateBodyUuid("id"),
+    validateUuidParam("id"),
     getSaleByIdController
 );
 
-router.post(
-    "/",
-    validateBodyUuid("customerId"),
-    createSaleController
-);
+router.post("/", createSaleController);
 
 export default router;

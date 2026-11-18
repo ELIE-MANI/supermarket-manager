@@ -1,8 +1,13 @@
+
+import { validate as isUuid } from "uuid";
+
 import { AppDataSource } from "../config/database";
+
 import {
     StockMovement,
     StockMovementType,
 } from "../entities/StockMovement";
+
 import { Product } from "../entities/Product";
 
 export interface StockSummary {
@@ -24,17 +29,27 @@ export interface CreateStockAdjustmentInput {
     notes?: string;
 }
 
+export class StockValidationError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "StockValidationError";
+    }
+}
+
+export class StockProductNotFoundError extends Error {
+    constructor() {
+        super("Product not found");
+        this.name = "StockProductNotFoundError";
+    }
+}
 
 export const getStockSummary = async (
+    businessId: string,
     statusFilter?: StockSummary["status"]
 ): Promise<StockSummary[]> => {
-    const productRepository = AppDataSource.getRepository(Product);
-    const stockMovementRepository =
-        AppDataSource.getRepository(StockMovement);
-
-    // 1. Fetch active products, ordered alphabetically.
-    const products = await productRepository.find({
+    const products = await AppDataSource.getRepository(Product).find({
         where: {
+            businessId,
             isActive: true,
         },
         order: {
@@ -42,18 +57,22 @@ export const getStockSummary = async (
         },
     });
 
-    // 2. Calculate stock for all products in one grouped query.
-    const stockResults = await stockMovementRepository
+    // Only aggregate movements for products belonging to this business.
+    const stockResults = await AppDataSource
+        .getRepository(StockMovement)
         .createQueryBuilder("movement")
+        .innerJoin("movement.product", "product")
         .select("movement.product_id", "productId")
         .addSelect(
             "COALESCE(SUM(movement.quantity), 0)",
             "stock"
         )
+        .where("product.businessId = :businessId", {
+            businessId,
+        })
         .groupBy("movement.product_id")
         .getRawMany<{ productId: string; stock: string }>();
 
-    // 3. Store the results for quick lookup by product ID.
     const stockByProductId = new Map<string, number>(
         stockResults.map((result) => [
             result.productId,
@@ -61,10 +80,9 @@ export const getStockSummary = async (
         ])
     );
 
-    // 4. Build the stock summary for each active product.
     const summaries: StockSummary[] = products.map((product) => {
-        // Products without any movements start with zero stock.
-        const currentStock = stockByProductId.get(product.id) ?? 0;
+        const currentStock =
+            stockByProductId.get(product.id) ?? 0;
 
         let status: StockSummary["status"];
 
@@ -76,9 +94,6 @@ export const getStockSummary = async (
             status = "IN_STOCK";
         }
 
-        const stockValue =
-            currentStock * Number(product.buyingPrice);
-
         return {
             productId: product.id,
             productName: product.name,
@@ -87,128 +102,142 @@ export const getStockSummary = async (
             sellingPrice: product.sellingPrice,
             minimumStock: product.minimumStock,
             currentStock,
-            stockValue: stockValue.toFixed(2),
+            stockValue: (
+                currentStock * Number(product.buyingPrice)
+            ).toFixed(2),
             status,
         };
     });
 
-    // 5. Apply the optional status filter.
-    if (statusFilter) {
-        return summaries.filter(
-            (summary) => summary.status === statusFilter
-        );
-    }
-
-    return summaries;
+    return statusFilter
+        ? summaries.filter((item) => item.status === statusFilter)
+        : summaries;
 };
 
 export const createStockAdjustment = async (
+    businessId: string,
     input: CreateStockAdjustmentInput
 ) => {
-    if (!input.productId) {
-        throw new Error("Product is required");
+    if (!input || !isUuid(input.productId)) {
+        throw new StockValidationError(
+            "A valid product ID is required"
+        );
     }
 
     if (
         input.type !== "ADJUSTMENT_IN" &&
         input.type !== "ADJUSTMENT_OUT"
     ) {
-        throw new Error("Invalid stock adjustment type");
+        throw new StockValidationError(
+            "Invalid stock adjustment type"
+        );
     }
 
-    if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-        throw new Error(
+    if (
+        !Number.isSafeInteger(input.quantity) ||
+        input.quantity <= 0
+    ) {
+        throw new StockValidationError(
             "Adjustment quantity must be a positive integer"
         );
     }
 
-    const productRepository =
-        AppDataSource.getRepository(Product);
-
-    const product = await productRepository.findOne({
-        where: {
-            id: input.productId,
-            isActive: true,
-        },
-    });
-
-    if (!product) {
-        throw new Error("Product not found");
-    }
-
-    const stockMovementRepository =
-        AppDataSource.getRepository(StockMovement);
-
-    const stockResult = await stockMovementRepository
-        .createQueryBuilder("movement")
-        .select(
-            "COALESCE(SUM(movement.quantity), 0)",
-            "stock"
-        )
-        .where("movement.product_id = :productId", {
-            productId: product.id,
-        })
-        .getRawOne();
-
-    const currentStock = Number(stockResult.stock);
-
     if (
-        input.type === "ADJUSTMENT_OUT" &&
-        input.quantity > currentStock
+        input.notes !== undefined &&
+        typeof input.notes !== "string"
     ) {
-        throw new Error(
-            `Cannot remove ${input.quantity} units. Current stock is ${currentStock}`
+        throw new StockValidationError(
+            "Notes must be a string"
         );
     }
 
+    return AppDataSource.transaction(async (manager) => {
+        // Lock the product before checking stock and writing a movement.
+        const product = await manager.findOne(Product, {
+            where: {
+                id: input.productId,
+                businessId,
+                isActive: true,
+            },
+            lock: {
+                mode: "pessimistic_write",
+            },
+        });
 
-    const movement = stockMovementRepository.create({
-        product,
-        quantity:
-            input.type === "ADJUSTMENT_IN"
-                ? input.quantity
-                : -input.quantity,
-        type:
-            input.type === "ADJUSTMENT_IN"
-                ? StockMovementType.ADJUSTMENT_IN
-                : StockMovementType.ADJUSTMENT_OUT,
-        notes: input.notes?.trim() || null,
+        if (!product) {
+            throw new StockProductNotFoundError();
+        }
+
+        const stockResult = await manager
+            .createQueryBuilder(StockMovement, "movement")
+            .select(
+                "COALESCE(SUM(movement.quantity), 0)",
+                "stock"
+            )
+            .where("movement.product_id = :productId", {
+                productId: product.id,
+            })
+            .getRawOne();
+
+        const currentStock = Number(stockResult?.stock ?? 0);
+
+        if (
+            input.type === "ADJUSTMENT_OUT" &&
+            input.quantity > currentStock
+        ) {
+            throw new StockValidationError(
+                `Cannot remove ${input.quantity} units. Current stock is ${currentStock}`
+            );
+        }
+
+        const movement = manager.create(StockMovement, {
+            product,
+            quantity:
+                input.type === "ADJUSTMENT_IN"
+                    ? input.quantity
+                    : -input.quantity,
+            type:
+                input.type === "ADJUSTMENT_IN"
+                    ? StockMovementType.ADJUSTMENT_IN
+                    : StockMovementType.ADJUSTMENT_OUT,
+            notes: input.notes?.trim() || null,
+        });
+
+        return manager.save(StockMovement, movement);
     });
-
-    return await stockMovementRepository.save(movement);
 };
 
-
-export const getStockHistory = async (productId: string) => {
-    const productRepository =
-        AppDataSource.getRepository(Product);
-
-    const product = await productRepository.findOne({
+export const getStockHistory = async (
+    businessId: string,
+    productId: string
+) => {
+    const product = await AppDataSource.getRepository(Product).findOne({
         where: {
             id: productId,
+            businessId,
         },
     });
 
     if (!product) {
-        throw new Error("Product not found");
+        throw new StockProductNotFoundError();
     }
 
-    const stockMovementRepository =
-        AppDataSource.getRepository(StockMovement);
-
-    const movements = await stockMovementRepository.find({
-        where: {
-            product: {
-                id: productId,
+    const movements = await AppDataSource
+        .getRepository(StockMovement)
+        .find({
+            where: {
+                product: {
+                    id: productId,
+                    businessId,
+                },
             },
-        },
-        relations: {
-            product: true,
-        },
-        order: {
-            createdAt: "DESC",
-        },
-    });
+            relations: {
+                product: true,
+            },
+            order: {
+                createdAt: "DESC",
+            },
+        });
 
     return {
         product: {

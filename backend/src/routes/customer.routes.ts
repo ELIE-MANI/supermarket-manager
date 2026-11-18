@@ -1,26 +1,27 @@
-import {Router} from "express";
+
+import { Router } from "express";
+
 import {
     createCustomerController,
     getCustomersController,
     createCustomerPaymentController,
-            getCustomerBalanceController,
-            getCustomerByIdController,
-            getCustomerPaymentsController,
-        } from "../controllers/customer.controller";
+    getCustomerBalanceController,
+    getCustomerByIdController,
+    getCustomerPaymentsController,
+} from "../controllers/customer.controller";
+
 import { validateUuidParam } from "../utils/validate-uuid";
 import { validateBodyUuid } from "../middleware/validate-body-uuid";
+import { authenticate } from "../middleware/authenticate";
+import { requireBusinessAccess } from "../middleware/require-business-access";
 
 const customerRoutes = Router();
 
-customerRoutes.post(
-    "/",
-    createCustomerController
-);
+customerRoutes.use(authenticate);
+customerRoutes.use(requireBusinessAccess);
 
-customerRoutes.get(
-    "/",
-    getCustomersController
-);
+customerRoutes.post("/", createCustomerController);
+customerRoutes.get("/", getCustomersController);
 
 customerRoutes.post(
     "/payments",
@@ -32,12 +33,6 @@ customerRoutes.get(
     "/:id/payments",
     validateUuidParam("id"),
     getCustomerPaymentsController
-)
-
-customerRoutes.get(
-    "/:id",
-    validateUuidParam("id"),
-    getCustomerByIdController
 );
 
 customerRoutes.get(
@@ -46,6 +41,10 @@ customerRoutes.get(
     getCustomerBalanceController
 );
 
-;
+customerRoutes.get(
+    "/:id",
+    validateUuidParam("id"),
+    getCustomerByIdController
+);
 
 export default customerRoutes;

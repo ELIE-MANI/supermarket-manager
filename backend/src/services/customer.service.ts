@@ -1,5 +1,6 @@
-import {AppDataSource} from "../config/database";
-import {Customer} from "../entities/Customer";
+
+import { AppDataSource } from "../config/database";
+import { Customer } from "../entities/Customer";
 
 export interface CreateCustomerInput {
     name: string;
@@ -7,50 +8,86 @@ export interface CreateCustomerInput {
     notes?: string;
 }
 
-export const createCustomer = async(
-    input:CreateCustomerInput
-): Promise<Customer> =>{
-    const name = input.name.trim();
+export class CustomerValidationError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "CustomerValidationError";
+    }
+}
 
-    if(!name){
-        throw new Error("Customer name is required");
+export const createCustomer = async (
+    businessId: string,
+    input: CreateCustomerInput
+): Promise<Customer> => {
+    if (!input || typeof input.name !== "string" || !input.name.trim()) {
+        throw new CustomerValidationError("Customer name is required");
     }
 
-    const customerRepository = AppDataSource.getRepository(Customer);
+    const name = input.name.trim();
 
-    const customer  = customerRepository.create({
+    if (name.length > 150) {
+        throw new CustomerValidationError(
+            "Customer name must not exceed 150 characters"
+        );
+    }
+
+    if (
+        input.phone !== undefined &&
+        typeof input.phone !== "string"
+    ) {
+        throw new CustomerValidationError("Phone must be a string");
+    }
+
+    if (
+        input.notes !== undefined &&
+        typeof input.notes !== "string"
+    ) {
+        throw new CustomerValidationError("Notes must be a string");
+    }
+
+    const phone = input.phone?.trim() || null;
+
+    if (phone && phone.length > 30) {
+        throw new CustomerValidationError(
+            "Phone must not exceed 30 characters"
+        );
+    }
+
+    const repository = AppDataSource.getRepository(Customer);
+
+    const customer = repository.create({
+        businessId,
         name,
-        phone: input.phone?.trim() || null,
+        phone,
         notes: input.notes?.trim() || null,
-        isActive:true
+        isActive: true,
     });
 
-    return customerRepository.save(customer);
+    return repository.save(customer);
 };
 
-export const getCustomers = async (): Promise<Customer[]> =>{
-    const customerRepository = AppDataSource.getRepository(Customer);
-
-    return customerRepository.find({
-       where:{
-        isActive:true
-       },
-       
-        order:{
-            name:"ASC"
-        }
+export const getCustomers = async (
+    businessId: string
+): Promise<Customer[]> => {
+    return AppDataSource.getRepository(Customer).find({
+        where: {
+            businessId,
+            isActive: true,
+        },
+        order: {
+            name: "ASC",
+        },
     });
 };
-
 
 export const getCustomerById = async (
+    businessId: string,
     customerId: string
 ): Promise<Customer> => {
-    const customerRepository = AppDataSource.getRepository(Customer);
-
-    const customer = await customerRepository.findOne({
+    const customer = await AppDataSource.getRepository(Customer).findOne({
         where: {
             id: customerId,
+            businessId,
             isActive: true,
         },
     });

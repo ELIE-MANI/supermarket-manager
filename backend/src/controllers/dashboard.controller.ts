@@ -1,9 +1,18 @@
-import { Request, Response } from "express";
-import { getDashboardSummary } from "../services/dashboard.service";
-import { getErrorMessage } from "../utils/api-error";
+
+import { Response } from "express";
+
+import {
+    getDashboardSummary,
+} from "../services/dashboard.service";
+
+import {
+    CashFlowValidationError,
+} from "../services/cash-flow.service";
+
+import { BusinessRequest } from "../middleware/require-business-access";
 
 export const getDashboardSummaryController = async (
-    req: Request,
+    req: BusinessRequest,
     res: Response
 ) => {
     try {
@@ -14,22 +23,28 @@ export const getDashboardSummaryController = async (
             typeof endDate !== "string"
         ) {
             return res.status(400).json({
-                message:
-                    "startDate and endDate are required",
+                message: "startDate and endDate are required",
             });
         }
 
         const dashboard = await getDashboardSummary(
+            req.businessContext!.businessId,
             startDate,
             endDate
         );
 
         return res.status(200).json(dashboard);
-    } catch (error) {
-        const message = getErrorMessage(error, "Failed to generate dashboard summary");
+    } catch (error: unknown) {
+        if (error instanceof CashFlowValidationError) {
+            return res.status(400).json({
+                message: error.message,
+            });
+        }
 
-        return res.status(400).json({
-            message,
+        console.error("Dashboard summary error:", error);
+
+        return res.status(500).json({
+            message: "Failed to generate dashboard summary",
         });
     }
 };
