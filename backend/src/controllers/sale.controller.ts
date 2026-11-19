@@ -1,5 +1,6 @@
 
 import { Response } from "express";
+import { BusinessRole } from "../entities/BusinessMembership";
 
 import {
     createSale,
@@ -70,7 +71,11 @@ export const createSaleController = async (
             notes: notes ?? undefined,
         };
 
-        const sale = await createSale(businessId, saleInput);
+        const sale = await createSale(
+            businessId,
+            saleInput,
+            req.businessContext!.role
+        );
 
         res.status(201).json({
             message: "Sale created successfully",
@@ -128,7 +133,32 @@ export const getSaleByIdController = async (
             return;
         }
 
-        res.status(200).json(sale);
+        if (req.businessContext!.role === BusinessRole.CASHIER) {
+    const {
+        totalCost,
+        grossProfit,
+        items,
+        ...saleWithoutFinancials
+    } = sale;
+
+    const safeItems = items.map(
+        ({
+            unitCost,
+            totalCost,
+            grossProfit,
+            ...safeItem
+        }) => safeItem
+    );
+
+    res.status(200).json({
+        ...saleWithoutFinancials,
+        items: safeItems,
+    });
+    return;
+}
+
+res.status(200).json(sale);
+
     } catch (error: unknown) {
         console.error("Error retrieving sale:", error);
 

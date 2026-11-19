@@ -1,5 +1,6 @@
 
 import { validate as isUuid } from "uuid";
+import { BusinessRole } from "../entities/BusinessMembership";
 
 import { AppDataSource } from "../config/database";
 import { Product } from "../entities/Product";
@@ -70,7 +71,8 @@ function money(cents: number): string {
 
 export const createSale = async (
     businessId: string,
-    input: CreateSaleInput
+    input: CreateSaleInput,
+    role: BusinessRole
 ): Promise<Sale> => {
     if (!Array.isArray(input.items) || input.items.length === 0) {
         throw new SaleValidationError(
@@ -78,6 +80,20 @@ export const createSale = async (
         );
     }
 
+    if (role === BusinessRole.CASHIER) {
+    const hasPriceOverride = input.items.some(
+        (item) =>
+            item &&
+            typeof item === "object" &&
+            item.unitPrice !== undefined
+    );
+
+    if (hasPriceOverride) {
+        throw new SaleValidationError(
+            "Cashiers cannot override product selling prices"
+        );
+    }
+}
     // Validate and combine duplicate product lines before checking stock.
     const requestedItems = new Map<
         string,

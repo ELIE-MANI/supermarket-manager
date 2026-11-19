@@ -1,5 +1,7 @@
 
 import { Router } from "express";
+import { requireRole } from "../middleware/require-role";
+import { ROLES } from "../config/permissions";
 
 import {
     createLoanController,
@@ -17,6 +19,7 @@ const loanRoutes = Router();
 
 loanRoutes.use(authenticate);
 loanRoutes.use(requireBusinessAccess);
+loanRoutes.use(requireRole(...ROLES.MANAGEMENT));
 
 loanRoutes.post("/", createLoanController);
 loanRoutes.get("/", getLoansController);
