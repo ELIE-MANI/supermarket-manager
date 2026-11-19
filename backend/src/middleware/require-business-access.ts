@@ -2,13 +2,16 @@
 import { Response, NextFunction } from "express";
 import { validate as isUuid } from "uuid";
 import { AppDataSource } from "../config/database";
-import { BusinessMembership } from "../entities/BusinessMembership";
+import {
+    BusinessMembership,
+    BusinessRole,
+} from "../entities/BusinessMembership";
 import { AuthenticatedRequest } from "./authenticate";
 
 export interface BusinessRequest extends AuthenticatedRequest {
     businessContext?: {
         businessId: string;
-        role: string;
+        role: BusinessRole;
     };
 }
 

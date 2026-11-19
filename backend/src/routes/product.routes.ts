@@ -1,5 +1,7 @@
 
 import { Router } from "express";
+import { requireRole } from "../middleware/require-role";
+import { ROLES } from "../config/permissions";
 
 import {
     createProduct,
@@ -17,10 +19,25 @@ const router = Router();
 router.use(authenticate);
 router.use(requireBusinessAccess);
 
-router.post("/", createProduct);
 router.get("/", getProducts);
 
-router.put("/:id", validateUuidParam("id"), updateProduct);
-router.get("/:id", validateUuidParam("id"), getProductById);
+router.get(
+    "/:id",
+    validateUuidParam("id"),
+    getProductById
+);
+
+router.post(
+    "/",
+    requireRole(...ROLES.MANAGEMENT),
+    createProduct
+);
+
+router.put(
+    "/:id",
+    requireRole(...ROLES.MANAGEMENT),
+    validateUuidParam("id"),
+    updateProduct
+);
 
 export default router;

@@ -1,5 +1,6 @@
 
 import { Between } from "typeorm";
+import { LessThan, MoreThanOrEqual } from "typeorm";
 
 import { AppDataSource } from "../config/database";
 
@@ -179,19 +180,22 @@ export async function getExpenseReport(
     // INDIVIDUAL EXPENSES
     // --------------------------------------------------
 
-    const expenseRecords = await expenseRepository.find({
-        where: {
-            businessId,
-            expenseDate: Between(
-                startDate,
-                new Date(endExclusive.getTime() - 1)
-            ),
-        },
-        order: {
-            expenseDate: "DESC",
-        },
-    });
-
+ const expenseRecords = await expenseRepository
+    .createQueryBuilder("expense")
+    .where("expense.businessId = :businessId", {
+        businessId,
+    })
+    .andWhere(
+        "expense.expenseDate >= :startDate",
+        { startDate }
+    )
+    .andWhere(
+        "expense.expenseDate < :endExclusive",
+        { endExclusive }
+    )
+    .orderBy("expense.expenseDate", "DESC")
+    .getMany();
+    
     const expenses = expenseRecords.map((expense) => ({
         id: expense.id,
         category: expense.category,

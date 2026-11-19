@@ -1,5 +1,7 @@
 
 import { Router } from "express";
+import { requireRole } from "../middleware/require-role";
+import { ROLES } from "../config/permissions";
 
 import {
     getCashFlowSummaryController,
@@ -12,6 +14,7 @@ const cashFlowRoutes = Router();
 
 cashFlowRoutes.use(authenticate);
 cashFlowRoutes.use(requireBusinessAccess);
+cashFlowRoutes.use(requireRole(...ROLES.MANAGEMENT));
 
 cashFlowRoutes.get(
     "/summary",

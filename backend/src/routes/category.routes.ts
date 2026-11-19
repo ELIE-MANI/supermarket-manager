@@ -1,5 +1,7 @@
 
 import { Router } from "express";
+import { requireRole } from "../middleware/require-role";
+import { ROLES } from "../config/permissions";
 
 import {
     createCategory,
@@ -17,8 +19,23 @@ router.use(authenticate);
 router.use(requireBusinessAccess);
 
 router.get("/", getCategories);
-router.post("/", createCategory);
-router.put("/:id", updateCategory);
-router.delete("/:id", deleteCategory);
+
+router.post(
+    "/",
+    requireRole(...ROLES.MANAGEMENT),
+    createCategory
+);
+
+router.put(
+    "/:id",
+    requireRole(...ROLES.MANAGEMENT),
+    updateCategory
+);
+
+router.delete(
+    "/:id",
+    requireRole(...ROLES.MANAGEMENT),
+    deleteCategory
+);
 
 export default router;

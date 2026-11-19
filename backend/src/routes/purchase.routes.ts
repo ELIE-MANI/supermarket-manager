@@ -1,5 +1,6 @@
 import { Router } from "express";
-
+import { requireRole } from "../middleware/require-role";
+import { ROLES } from "../config/permissions";
 import {
     createPurchaseController,
     getPurchasesController,
@@ -14,6 +15,7 @@ const router = Router();
 
 router.use(authenticate);
 router.use(requireBusinessAccess);
+router.use(requireRole(...ROLES.MANAGEMENT));
 
 router.get("/", getPurchasesController);
 
