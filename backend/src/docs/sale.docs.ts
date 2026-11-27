@@ -30,13 +30,15 @@
  *
  *       Allowed roles: OWNER, MANAGER, CASHIER.
  *
- *       Rules:
+ *       Business rules:
  *       - At least one item is required.
  *       - Each product must belong to the selected business.
  *       - Quantity must be a positive whole number.
  *       - Sufficient stock must be available.
  *       - CREDIT sales require an active customer.
  *       - When unitPrice is omitted, the product selling price is used.
+ *       - Only OWNER and MANAGER may override unitPrice.
+ *       - CASHIER must use the product's configured selling price.
  *       - Duplicate product lines are combined if their unit prices match.
  *       - Stock is reduced through stock movements.
  *       - Sale creation and stock movements occur in one database transaction.
@@ -67,13 +69,12 @@
  *         description: Business access denied
  *       500:
  *         description: Failed to create sale
- * *       - Only OWNER and MANAGER may override unitPrice.
- *       - CASHIER must use the product's configured selling price.
+ *
  * /api/sales/{id}:
  *   get:
  *     tags: [Sales]
  *     summary: Retrieve sale details
- *  *     description: |
+ *     description: |
  *       Returns sale details for the selected business.
  *       OWNER and MANAGER receive cost and profit information.
  *       CASHIER receives sale details without cost and profit fields.

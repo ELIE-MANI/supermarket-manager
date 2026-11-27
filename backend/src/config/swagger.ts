@@ -56,9 +56,8 @@ const options: swaggerJsdoc.Options = {
         ],
     },
 
-   apis: [
+apis: [
     "./src/docs/*.ts",
-    "./src/routes/*.ts",
 ],
 };
 

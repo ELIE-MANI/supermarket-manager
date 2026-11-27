@@ -15,12 +15,12 @@
  *           schema:
  *             $ref: '#/components/schemas/LoginRequest'
  *     responses:
- *           200:
-        description: Authentication successful
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LoginResponse'
+ *       200:
+ *         description: Authentication successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/LoginResponse'
  *       400:
  *         description: Missing or invalid email/password
  *         content:
