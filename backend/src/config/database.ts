@@ -17,6 +17,15 @@ import { Business } from "../entities/Business";
 import { User } from "../entities/User";
 import { BusinessMembership } from "../entities/BusinessMembership";
 
+if (
+    process.env.NODE_ENV === "test" &&
+    process.env.DB_NAME !== "supermarket_manager_test"
+) {
+    throw new Error(
+        "Database safety violation: tests must use supermarket_manager_test."
+    );
+}
+
 export const AppDataSource = new DataSource({
     type: "postgres",
     host: process.env.DB_HOST,
