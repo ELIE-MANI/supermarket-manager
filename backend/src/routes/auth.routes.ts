@@ -1,5 +1,13 @@
 import { Router } from "express";
 import { AuthController } from "../controllers/auth.controller";
+import { authenticate } from "../middleware/authenticate";
+
+import {
+    loginLimiter,
+    otpLimiter,
+    refreshLimiter,
+    requireTrustedOrigin,
+} from "../middleware/auth-security";
 
 const router = Router();
 
@@ -38,7 +46,46 @@ const router = Router();
  *       401:
  *         description: Invalid credentials
  */
-router.post("/login", AuthController.login);
+router.post(
+    "/login",
+    loginLimiter,
+    AuthController.login
+);
+
+router.post(
+    "/verify-otp",
+    requireTrustedOrigin,
+    otpLimiter,
+    AuthController.verifyOTP
+);
+
+router.post(
+    "/refresh",
+    requireTrustedOrigin,
+    refreshLimiter,
+    AuthController.refresh
+);
+
+router.post(
+    "/resend-otp",
+    requireTrustedOrigin,
+    otpLimiter,
+    AuthController.resendOTP
+);
+
+router.post(
+    "/logout",
+    requireTrustedOrigin,
+    authenticate,
+    AuthController.logout
+);
+
+router.post(
+    "/logout-all",
+    requireTrustedOrigin,
+    authenticate,
+    AuthController.logoutAll
+);
 
 
 export default router;
