@@ -1,8 +1,10 @@
+import "dotenv/config";
 
 import express from "express";
 import cors from "cors";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
+import path from "node:path";
 
 import { swaggerSpec } from "./config/swagger";
 import type { ErrorRequestHandler } from "express";
@@ -30,6 +32,18 @@ import businessContextRoutes from "./routes/business-context.routes";
 
 const app = express();
 
+const isProduction =
+    process.env.NODE_ENV === "production";
+
+// Application security
+app.disable("x-powered-by");
+
+// Render reverse proxy configuration
+if (isProduction) {
+    app.set("trust proxy", 1);
+}
+
+// Cross-origin configuration
 app.use(
     cors({
         origin:
@@ -55,10 +69,21 @@ app.use(
     })
 );
 
+// Request parsers
 app.use(express.json());
 app.use(cookieParser());
-// Swagger API documentation
-if (process.env.NODE_ENV !== "production") {
+
+// Health check
+app.get("/api/health", (_req, res) => {
+    res.status(200).json({
+        status: "ok",
+        service: "Supermarket Manager",
+        timestamp: new Date().toISOString(),
+    });
+});
+
+// Swagger documentation
+if (!isProduction) {
     app.use(
         "/api-docs",
         swaggerUi.serve,
@@ -92,8 +117,37 @@ app.use("/api/reports/expenses", expenseReportRoutes);
 app.use("/api/reports/profit", profitReportRoutes);
 app.use("/api/reports/stock", stockReportRoutes);
 app.use("/api/reports/debt", debtReportRoutes);
-app.use("/api/reports/stock-movement", stockMovementReportRoutes);
+app.use(
+    "/api/reports/stock-movement",
+    stockMovementReportRoutes
+);
 
+// Handle unknown API routes
+app.use("/api", (_req, res) => {
+    res.status(404).json({
+        message: "API endpoint not found",
+        code: "NOT_FOUND",
+    });
+});
+
+// Serve the React production application
+if (isProduction) {
+    const frontendPath = path.resolve(
+        __dirname,
+        "../../frontend/dist"
+    );
+
+    app.use(express.static(frontendPath));
+
+    // React Router fallback — Express 5 syntax
+    app.get("/{*splat}", (_req, res) => {
+        res.sendFile(
+            path.join(frontendPath, "index.html")
+        );
+    });
+}
+
+// Invalid JSON error handler
 const jsonErrorHandler: ErrorRequestHandler = (
     err,
     req,
@@ -108,6 +162,7 @@ const jsonErrorHandler: ErrorRequestHandler = (
         res.status(400).json({
             message: "Invalid JSON request body",
         });
+
         return;
     }
 
@@ -116,4 +171,4 @@ const jsonErrorHandler: ErrorRequestHandler = (
 
 app.use(jsonErrorHandler);
 
-export default app
+export default app;
