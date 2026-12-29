@@ -8,15 +8,19 @@ import {
 import { LoaderCircle } from "lucide-react";
 
 import { useAuth } from "./hooks/useAuth";
+import { ROLES } from "./config/permissions";
 
+// Authentication components
 import ProtectedRoute from "./components/auth/ProtectedRoute";
-
+import RoleRoute from "./components/auth/RoleRoute";
 import LoginPage from "./components/auth/LoginPage";
 import OTPPage from "./components/auth/OTPPage";
 import SelectBusinessPage from "./components/auth/SelectBusinessPage";
 
+// Layout
 import AppLayout from "./components/layout/AppLayout";
 
+// Business pages
 import DashboardPage from "./pages/Dashboard/DashboardPage";
 import ProductsPage from "./pages/Products/ProductsPage";
 import StockPage from "./pages/Stock/StockPage";
@@ -35,6 +39,7 @@ function App() {
         restoreSession,
     } = useAuth();
 
+    // Session restoration loading screen
     if (isLoading) {
         return (
             <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-100">
@@ -50,6 +55,7 @@ function App() {
         );
     }
 
+    // Server connection error
     if (initializationError) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4">
@@ -77,6 +83,9 @@ function App() {
     return (
         <BrowserRouter>
             <Routes>
+
+                {/* Authentication routes */}
+
                 <Route
                     path="/login"
                     element={<LoginPage />}
@@ -92,64 +101,91 @@ function App() {
                     element={<SelectBusinessPage />}
                 />
 
+                {/* Protected business routes */}
+
                 <Route element={<ProtectedRoute />}>
                     <Route element={<AppLayout />}>
-                        <Route
-                            path="/"
-                            element={<DashboardPage />}
-                        />
+
+                        {/* Owner and Manager routes */}
 
                         <Route
-                            path="/products"
-                            element={<ProductsPage />}
-                        />
+                            element={
+                                <RoleRoute
+                                    allowedRoles={ROLES.MANAGEMENT}
+                                />
+                            }
+                        >
+                            <Route
+                                path="/"
+                                element={<DashboardPage />}
+                            />
+
+                            <Route
+                                path="/purchases"
+                                element={<PurchasesPage />}
+                            />
+
+                            <Route
+                                path="/expenses"
+                                element={<ExpensesPage />}
+                            />
+
+                            <Route
+                                path="/loans"
+                                element={<LoansPage />}
+                            />
+
+                            <Route
+                                path="/reports"
+                                element={<ReportsPage />}
+                            />
+                        </Route>
+
+                        {/* All authenticated business roles */}
 
                         <Route
-                            path="/stock"
-                            element={<StockPage />}
-                        />
+                            element={
+                                <RoleRoute
+                                    allowedRoles={ROLES.ALL}
+                                />
+                            }
+                        >
+                            <Route
+                                path="/products"
+                                element={<ProductsPage />}
+                            />
 
-                        <Route
-                            path="/purchases"
-                            element={<PurchasesPage />}
-                        />
+                            <Route
+                                path="/categories"
+                                element={<CategoriesPage />}
+                            />
 
-                        <Route
-                            path="/sales"
-                            element={<SalesPage />}
-                        />
+                            <Route
+                                path="/stock"
+                                element={<StockPage />}
+                            />
 
-                        <Route
-                            path="/customers"
-                            element={<CustomersPage />}
-                        />
+                            <Route
+                                path="/sales"
+                                element={<SalesPage />}
+                            />
 
-                        <Route
-                            path="/expenses"
-                            element={<ExpensesPage />}
-                        />
+                            <Route
+                                path="/customers"
+                                element={<CustomersPage />}
+                            />
+                        </Route>
 
-                        <Route
-                            path="/loans"
-                            element={<LoansPage />}
-                        />
-
-                        <Route
-                            path="/reports"
-                            element={<ReportsPage />}
-                        />
-
-                        <Route
-                            path="/categories"
-                            element={<CategoriesPage />}
-                        />
                     </Route>
                 </Route>
+
+                {/* Fallback route */}
 
                 <Route
                     path="*"
                     element={<Navigate to="/" replace />}
                 />
+
             </Routes>
         </BrowserRouter>
     );
