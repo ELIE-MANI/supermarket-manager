@@ -17,6 +17,10 @@ import {
     getRefreshTokenExpiry,
     isSessionIdle,
 } from "../utils/auth.utils";
+import {
+    AuthRefreshTokenHistory,
+} from "../entities/AuthRefreshTokenHistory";
+
 
 export class SessionService {
     private static generateAccessToken(
@@ -79,75 +83,163 @@ export class SessionService {
         };
     }
 
-    static async refreshSession(refreshToken: string) {
-        if (!/^[a-f0-9]{128}$/.test(refreshToken)) {
-            throw new Error("INVALID_REFRESH_TOKEN");
-        }
+   static async refreshSession(refreshToken: string) {
+    if (!/^[a-f0-9]{128}$/.test(refreshToken)) {
+        throw new Error("INVALID_REFRESH_TOKEN");
+    }
 
-        const tokenHash = hashRefreshToken(refreshToken);
+    const tokenHash = hashRefreshToken(refreshToken);
 
-        const result = await AppDataSource.transaction(
-            async (manager) => {
-                const repository =
-                    manager.getRepository(AuthSession);
+    const result = await AppDataSource.transaction(
+        async (manager) => {
+            const sessionRepository =
+                manager.getRepository(AuthSession);
 
-                const session = await repository
-                    .createQueryBuilder("session")
-                    .addSelect("session.refreshTokenHash")
-                    .where(
-                        "session.refreshTokenHash = :tokenHash",
-                        { tokenHash }
-                    )
-                    .setLock("pessimistic_write")
-                    .getOne();
+            const historyRepository =
+                manager.getRepository(
+                    AuthRefreshTokenHistory
+                );
 
-                if (!session || session.revokedAt) {
-                    return null;
-                }
+            const session = await sessionRepository
+                .createQueryBuilder("session")
+                .addSelect("session.refreshTokenHash")
+                .where(
+                    "session.refreshTokenHash = :tokenHash",
+                    { tokenHash }
+                )
+                .setLock("pessimistic_write")
+                .getOne();
 
-                if (
-                    session.expiresAt.getTime() <= Date.now() ||
-                    isSessionIdle(session.lastActivityAt)
-                ) {
-                    session.revokedAt = new Date();
-
-                    await repository.save(session);
-
-                    return null;
-                }
-
-                const user = await manager
-                    .getRepository(User)
-                    .findOneBy({
-                        id: session.userId,
-                        isActive: true,
+            // Check whether this token was previously rotated.
+            if (!session) {
+                const previousToken =
+                    await historyRepository.findOneBy({
+                        tokenHash,
                     });
 
-                if (!user) {
-                    session.revokedAt = new Date();
-
-                    await repository.save(session);
-
-                    return null;
+                if (!previousToken) {
+                    return {
+                        error: "INVALID_REFRESH_TOKEN",
+                    } as const;
                 }
 
-                const newRefreshToken =
-                    generateRefreshToken();
+                const affectedSession =
+                    await sessionRepository
+                        .createQueryBuilder("session")
+                        .where(
+                            "session.id = :sessionId",
+                            {
+                                sessionId:
+                                    previousToken.sessionId,
+                            }
+                        )
+                        .setLock("pessimistic_write")
+                        .getOne();
 
-                session.refreshTokenHash =
-                    hashRefreshToken(newRefreshToken);
+                if (
+                    !affectedSession ||
+                    affectedSession.revokedAt ||
+                    affectedSession.expiresAt.getTime() <=
+                        Date.now()
+                ) {
+                    return {
+                        error: "INVALID_REFRESH_TOKEN",
+                    } as const;
+                }
 
-                session.lastActivityAt = new Date();
+                const elapsedSinceRotation =
+                    Date.now() -
+                    previousToken.rotatedAt.getTime();
 
-                await repository.save(session);
+                const gracePeriod =
+                    AUTH_CONFIG
+                        .refreshTokenReuseGraceSeconds *
+                    1000;
 
-                const accessToken =
-                    this.generateAccessToken(
-                        session.userId,
-                        session.id
-                    );
+                // Reject concurrent duplicate requests
+                // without issuing credentials.
+                if (elapsedSinceRotation < gracePeriod) {
+                    return {
+                        error: "REFRESH_ALREADY_ROTATED",
+                    } as const;
+                }
+
+                // Reuse detected outside the grace period.
+                affectedSession.revokedAt = new Date();
+
+                await sessionRepository.save(
+                    affectedSession
+                );
 
                 return {
+                    error: "REFRESH_TOKEN_REUSED",
+                } as const;
+            }
+
+            if (session.revokedAt) {
+                return {
+                    error: "INVALID_REFRESH_TOKEN",
+                } as const;
+            }
+
+            if (
+                session.expiresAt.getTime() <= Date.now() ||
+                isSessionIdle(session.lastActivityAt)
+            ) {
+                session.revokedAt = new Date();
+
+                await sessionRepository.save(session);
+
+                return {
+                    error: "INVALID_REFRESH_TOKEN",
+                } as const;
+            }
+
+            const user = await manager
+                .getRepository(User)
+                .findOneBy({
+                    id: session.userId,
+                    isActive: true,
+                });
+
+            if (!user) {
+                session.revokedAt = new Date();
+
+                await sessionRepository.save(session);
+
+                return {
+                    error: "INVALID_REFRESH_TOKEN",
+                } as const;
+            }
+
+            // Preserve the previous token hash.
+            const history = historyRepository.create({
+                sessionId: session.id,
+                tokenHash: session.refreshTokenHash,
+                rotatedAt: new Date(),
+            });
+
+            await historyRepository.save(history);
+
+            // Generate and store the replacement token.
+            const newRefreshToken =
+                generateRefreshToken();
+
+            session.refreshTokenHash =
+                hashRefreshToken(newRefreshToken);
+
+            session.lastActivityAt = new Date();
+
+            await sessionRepository.save(session);
+
+            const accessToken =
+                this.generateAccessToken(
+                    session.userId,
+                    session.id
+                );
+
+            return {
+                data: {
                     sessionId: session.id,
                     accessToken,
                     refreshToken: newRefreshToken,
@@ -155,16 +247,17 @@ export class SessionService {
                     expiresIn:
                         AUTH_CONFIG.accessTokenExpiresIn,
                     sessionExpiresAt: session.expiresAt,
-                };
-            }
-        );
-
-        if (!result) {
-            throw new Error("INVALID_REFRESH_TOKEN");
+                },
+            } as const;
         }
+    );
 
-        return result;
+    if ("error" in result) {
+        throw new Error(result.error);
     }
+
+    return result.data;
+}
 
     static async revokeSession(
         sessionId: string,

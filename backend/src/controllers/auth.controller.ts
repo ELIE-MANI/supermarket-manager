@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { validate as isUUID } from "uuid";
 
+
 import { AuthService } from "../services/auth.service";
 
 import {
@@ -73,6 +74,16 @@ export class AuthController {
                 status: 400,
                 message:
                     "Authentication challenge expired. Please log in again.",
+            },
+            REFRESH_ALREADY_ROTATED: {
+                status: 409,
+                message: "Session refresh already completed",
+            },
+
+            REFRESH_TOKEN_REUSED: {
+                status: 401,
+                message:
+                    "Session revoked for security reasons. Please log in again.",
             },
         };
 
@@ -234,15 +245,8 @@ export class AuthController {
             );
 
             res.status(200).json(response);
-        } catch (error) {
-            if (
-                error instanceof Error &&
-                error.message === "INVALID_REFRESH_TOKEN"
-            ) {
-                clearRefreshTokenCookie(res);
-            }
-
-            AuthController.handleError(error, res);
+      } catch (error) {
+    AuthController.handleError(error, res);
         }
     }
 

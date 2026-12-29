@@ -35,6 +35,10 @@ export const AUTH_CONFIG = {
     "SESSION_ACTIVITY_UPDATE_MINUTES",
     5
     ),
+    refreshTokenReuseGraceSeconds: readPositiveInteger(
+    "REFRESH_TOKEN_REUSE_GRACE_SECONDS",
+    5
+),
 
     otpExpiresMinutes: readPositiveInteger(
         "OTP_EXPIRES_MINUTES",
