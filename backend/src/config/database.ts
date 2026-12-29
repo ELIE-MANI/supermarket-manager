@@ -16,6 +16,9 @@ import { LoanPayment } from "../entities/LoanPayment";
 import { Business } from "../entities/Business";
 import { User } from "../entities/User";
 import { BusinessMembership } from "../entities/BusinessMembership";
+import { AuthSession } from "../entities/AuthSession";
+import { AuthChallenge } from "../entities/AuthChallenge";
+import { AuthRefreshTokenHistory } from "../entities/AuthRefreshTokenHistory";
 
 if (
     process.env.NODE_ENV === "test" &&
@@ -49,6 +52,10 @@ export const AppDataSource = new DataSource({
         Business,
         User,
         BusinessMembership,
+        AuthSession,
+        AuthChallenge,
+        AuthRefreshTokenHistory,
+        
     ],
     migrations: ["dist/migrations/*.js"],
 

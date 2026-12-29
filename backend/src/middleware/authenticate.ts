@@ -1,12 +1,15 @@
-
 import { Request, Response, NextFunction } from "express";
-import jwt, { JwtPayload } from "jsonwebtoken";
+import jwt from "jsonwebtoken";
+import { validate as isUUID } from "uuid";
+
 import { AppDataSource } from "../config/database";
 import { User } from "../entities/User";
+import { SessionService } from "../services/session.service";
 
 export interface AuthenticatedRequest extends Request {
     auth?: {
         userId: string;
+        sessionId: string;
     };
 }
 
@@ -29,7 +32,10 @@ export async function authenticate(
         const secret = process.env.JWT_ACCESS_SECRET;
 
         if (!secret || secret.length < 32) {
-            console.error("JWT_ACCESS_SECRET is not configured");
+            console.error(
+                "JWT_ACCESS_SECRET is not configured"
+            );
+
             res.status(500).json({
                 message: "Authentication configuration error",
             });
@@ -38,11 +44,14 @@ export async function authenticate(
 
         const decoded = jwt.verify(token, secret, {
             algorithms: ["HS256"],
-        }) as JwtPayload;
+        });
 
         if (
+            typeof decoded === "string" ||
             typeof decoded.sub !== "string" ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(decoded.sub)
+            typeof decoded.sid !== "string" ||
+            !isUUID(decoded.sub) ||
+            !isUUID(decoded.sid)
         ) {
             res.status(401).json({
                 message: "Invalid access token",
@@ -50,8 +59,12 @@ export async function authenticate(
             return;
         }
 
-        const user = await AppDataSource.getRepository(User)
-            .findOneBy({ id: decoded.sub, isActive: true });
+        const user = await AppDataSource
+            .getRepository(User)
+            .findOneBy({
+                id: decoded.sub,
+                isActive: true,
+            });
 
         if (!user) {
             res.status(401).json({
@@ -60,17 +73,40 @@ export async function authenticate(
             return;
         }
 
-        req.auth = { userId: user.id };
+        const validSession =
+            await SessionService.validateSession(
+                decoded.sid,
+                user.id
+            );
+
+        if (!validSession) {
+            res.status(401).json({
+                message: "Session expired or revoked",
+                code: "SESSION_INVALID",
+            });
+            return;
+        }
+
+        req.auth = {
+            userId: user.id,
+            sessionId: decoded.sid,
+        };
+
         next();
     } catch (error) {
         if (error instanceof jwt.JsonWebTokenError) {
             res.status(401).json({
                 message: "Invalid or expired access token",
+                code:
+                    error instanceof jwt.TokenExpiredError
+                        ? "ACCESS_TOKEN_EXPIRED"
+                        : "INVALID_ACCESS_TOKEN",
             });
             return;
         }
 
         console.error("Authentication error:", error);
+
         res.status(500).json({
             message: "Authentication failed",
         });
