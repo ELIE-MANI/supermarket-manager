@@ -11,7 +11,7 @@ function Card({
 }: CardProps) {
     return (
         <div
-            className={`rounded-xl border border-gray-200 bg-white p-5 shadow-sm ${className}`}
+            className={`min-w-0 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4 lg:p-5 ${className}`}
         >
             {children}
         </div>
