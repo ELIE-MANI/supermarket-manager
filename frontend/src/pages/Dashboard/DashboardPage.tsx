@@ -21,6 +21,10 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+import {
+    MobileRecord,
+    RecordField,
+} from "../../components/ui/MobileRecord";
 
 import StatCard from "../../components/ui/StatCard";
 
@@ -116,7 +120,7 @@ function applyQuickFilter(
     if (loading) {
         return (
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                     Dashboard
                 </h1>
 
@@ -130,7 +134,7 @@ function applyQuickFilter(
     if (error || !summary) {
         return (
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                     Dashboard
                 </h1>
 
@@ -143,9 +147,9 @@ function applyQuickFilter(
     }
 
     return (
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                     Dashboard
                 </h1>
 
@@ -155,15 +159,15 @@ function applyQuickFilter(
             </div>
 
 
-<div className="rounded-xl border border-gray-200 bg-white p-4">
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+<div className="min-w-0 rounded-xl border border-gray-200 bg-white p-3 sm:p-4">
+    <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         {/* Quick date filters */}
         <div>
             <p className="mb-2 text-sm font-medium text-gray-700">
                 Quick range
             </p>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {(
                     [
                         { label: "Today", value: "today" },
@@ -175,7 +179,7 @@ function applyQuickFilter(
                         key={filter.value}
                         type="button"
                         onClick={() => applyQuickFilter(filter.value)}
-                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                        className={`min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition sm:px-3 sm:text-sm ${
                             selectedQuickFilter === filter.value
                                 ? "border-gray-900 bg-gray-900 text-white"
                                 : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
@@ -188,7 +192,7 @@ function applyQuickFilter(
                 <button
                     type="button"
                     onClick={() => setSelectedQuickFilter("custom")}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                    className={`min-h-11 rounded-lg border px-2 py-2 text-xs font-medium transition sm:px-3 sm:text-sm ${
                         selectedQuickFilter === "custom"
                             ? "border-gray-900 bg-gray-900 text-white"
                             : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
@@ -200,7 +204,7 @@ function applyQuickFilter(
         </div>
 
         {/* Custom date inputs */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2">
             <div>
                 <label
                     htmlFor="startDate"
@@ -221,8 +225,7 @@ function applyQuickFilter(
                             startDate: event.target.value,
                         }));
                     }}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                />
+                        className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"                />
             </div>
 
             <div>
@@ -245,14 +248,13 @@ function applyQuickFilter(
                             endDate: event.target.value,
                         }));
                     }}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                />
+                        className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"                />
             </div>
         </div>
     </div>
 </div>
 
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
     <StatCard
         title="Revenue"
         value={formatRwf(summary.sales.revenue)}
@@ -292,26 +294,35 @@ function applyQuickFilter(
         </p>
     </div>
 
-    <div className="mt-6 h-80 w-full">
+    <div className="mt-4 h-64 w-full min-w-0 sm:mt-6 sm:h-80">
         {summary.dailyPerformance.length === 0 ? (
             <p className="flex h-full items-center justify-center text-sm text-gray-500">
                 No sales found for this period.
             </p>
         ) : (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer
+                    width="100%"
+                    height="100%"
+                    minWidth={0}
+                    debounce={100}
+                >
                 <LineChart
                     data={summary.dailyPerformance}
-                    margin={{
-                        top: 10,
-                        right: 20,
-                        left: 10,
-                        bottom: 10,
-                    }}
+                  margin={{
+                top: 10,
+                right: 12,
+                left: 0,
+                bottom: 5,
+                }}
                 >
                     <CartesianGrid strokeDasharray="3 3" />
 
                     <XAxis
                     dataKey="date"
+                    tick={{ fontSize: 11 }}
+                    tickMargin={8}
+                    minTickGap={24}
+                    interval="preserveStartEnd"
                     tickFormatter={(date: string) => {
                         const parsedDate = new Date(date);
 
@@ -328,6 +339,9 @@ function applyQuickFilter(
                 />
 
                     <YAxis
+                    width={48}
+                    tick={{ fontSize: 11 }}
+                    tickMargin={4}
                         tickFormatter={(value: number) =>
                             new Intl.NumberFormat("en-US", {
                                 notation: "compact",
@@ -337,6 +351,12 @@ function applyQuickFilter(
                     />
 
                     <Tooltip
+                    contentStyle={{
+                        fontSize: 12,
+                        borderRadius: 8,
+                        maxWidth: "220px",
+                        whiteSpace: "normal",
+                    }}
                         formatter={(value) =>
                             formatRwf(Number(value))
                         }
@@ -345,7 +365,13 @@ function applyQuickFilter(
                         }
                     />
 
-                    <Legend />
+                    <Legend
+                    iconSize={10}
+                    wrapperStyle={{
+                        fontSize: 11,
+                        paddingTop: 12,
+                    }}
+                />
 
                     <Line
                         type="monotone"
@@ -389,8 +415,63 @@ function applyQuickFilter(
             Your five best-selling products for the selected period.
         </p>
     </div>
+<div className="mt-4 space-y-3 md:hidden">
+    {summary.topSellingProducts.length === 0 ? (
+        <p className="py-6 text-center text-sm text-gray-500">
+            No products sold during this period.
+        </p>
+    ) : (
+        summary.topSellingProducts.map(
+            (product, index) => (
+                <MobileRecord key={product.productId}>
 
-    <div className="mt-6 overflow-x-auto">
+                    <div className="flex items-start gap-3">
+
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-sm font-semibold text-gray-600">
+                            {index + 1}
+                        </span>
+
+                        <h3 className="min-w-0 wrap-anywhere pt-1 text-sm font-semibold text-gray-900">
+                            {product.productName}
+                        </h3>
+
+                    </div>
+
+                    <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+
+                        <RecordField
+                            label="Units Sold"
+                            value={product.quantitySold}
+                        />
+
+                        <RecordField
+                            label="Revenue"
+                            value={formatRwf(product.revenue)}
+                        />
+
+                        <RecordField
+                            label="Cost"
+                            value={formatRwf(
+                                product.costOfGoodsSold
+                            )}
+                        />
+
+                        <RecordField
+                            label="Gross Profit"
+                            value={formatRwf(
+                                product.grossProfit
+                            )}
+                        />
+
+                    </dl>
+
+                </MobileRecord>
+            )
+        )
+    )}
+</div>
+
+    <div className="mt-6 hidden min-w-0 overflow-x-auto md:block">
         {summary.topSellingProducts.length === 0 ? (
             <p className="py-8 text-center text-sm text-gray-500">
                 No products sold during this period.
@@ -449,7 +530,7 @@ function applyQuickFilter(
     </div>
 </Card>
 
-<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
     
        <StatCard
     title="Credit Outstanding"
@@ -512,8 +593,71 @@ function applyQuickFilter(
             {summary.stockAlerts.length} alerts
         </span>
     </div>
+<div className="mt-4 space-y-3 md:hidden">
 
-    <div className="mt-5 overflow-x-auto">
+    {summary.stockAlerts.length === 0 ? (
+        <p className="py-6 text-center text-sm text-gray-500">
+            All active products have sufficient stock.
+        </p>
+    ) : (
+        summary.stockAlerts.map((alert) => (
+
+            <MobileRecord key={alert.productId}>
+
+                <div className="flex flex-wrap items-start justify-between gap-2">
+
+                    <div className="min-w-0 flex-1">
+
+                        <h3 className="wrap-anywhere text-sm font-semibold text-gray-900">
+                            {alert.productName}
+                        </h3>
+
+                        <p className="mt-1 wrap-anywhere text-xs text-gray-500">
+                            SKU: {alert.sku}
+                        </p>
+
+                    </div>
+
+                    <span
+                        className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+                            alert.status === "OUT_OF_STOCK"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-amber-100 text-amber-800"
+                        }`}
+                    >
+                        {alert.status === "OUT_OF_STOCK"
+                            ? "Out of Stock"
+                            : "Low Stock"}
+                    </span>
+
+                </div>
+
+                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+
+                    <RecordField
+                        label="Current Stock"
+                        value={alert.currentStock}
+                    />
+
+                    <RecordField
+                        label="Minimum Stock"
+                        value={alert.minimumStock}
+                    />
+
+                    <RecordField
+                        label="Suggested Reorder"
+                        value={alert.suggestedReorderQuantity}
+                        className="col-span-2"
+                    />
+
+                </dl>
+
+            </MobileRecord>
+        ))
+    )}
+
+</div>
+    <div className="mt-5 hidden min-w-0 overflow-x-auto md:block">
         {summary.stockAlerts.length === 0 ? (
             <p className="py-8 text-center text-sm text-gray-500">
                 All active products have sufficient stock.
@@ -604,8 +748,46 @@ function applyQuickFilter(
             </p>
         </div>
     </div>
+<div className="mt-4 space-y-2 md:hidden">
 
-    <div className="mt-5 overflow-x-auto">
+    {summary.recentSales.length === 0 ? (
+        <p className="py-6 text-center text-sm text-gray-500">
+            No sales found for this period.
+        </p>
+    ) : (
+        summary.recentSales.map((sale) => (
+
+            <MobileRecord key={sale.id}>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+
+                    <p className="text-xs text-gray-500">
+                        {new Date(
+                            sale.saleDate
+                        ).toLocaleDateString("en-RW")}
+                    </p>
+
+                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
+                        {sale.paymentMethod}
+                    </span>
+
+                </div>
+
+                <dl className="mt-3 border-t border-gray-100 pt-3">
+
+                    <RecordField
+                        label="Sale Amount"
+                        value={formatRwf(sale.totalAmount)}
+                    />
+
+                </dl>
+
+            </MobileRecord>
+        ))
+    )}
+
+</div>
+    <div className="mt-5 hidden min-w-0 overflow-x-auto md:block">
         {summary.recentSales.length === 0 ? (
             <p className="py-8 text-center text-sm text-gray-500">
                 No sales found for this period.
@@ -672,7 +854,7 @@ function applyQuickFilter(
                     Cash Position
                 </p>
 
-                <p className="mt-2 text-2xl font-bold text-gray-900">
+                <p className="mt-2 wrap-anywhere text-xl font-bold tabular-nums text-gray-900 sm:text-2xl">
                     {formatRwf(
                         summary.cash.netMovement
                     )}
@@ -687,9 +869,9 @@ function applyQuickFilter(
             </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-gray-100 pt-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 sm:mt-5 sm:gap-4 sm:pt-4">
             <div>
-                <p className="text-xs text-gray-500">
+                <p className="shrink-0 rounded-lg bg-gray-100 p-2 sm:p-3">
                     Money In
                 </p>
 
@@ -701,7 +883,7 @@ function applyQuickFilter(
             </div>
 
             <div>
-                <p className="text-xs text-gray-500">
+                <p className="shrink-0 rounded-lg bg-gray-100 p-2 sm:p-3">
                     Money Out
                 </p>
 
@@ -715,13 +897,13 @@ function applyQuickFilter(
     </Card>
 
     <Card>
-        <div className="flex items-center justify-between">
-            <div>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+    <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-500">
                     MTN MoMo Position
                 </p>
 
-                <p className="mt-2 text-2xl font-bold text-gray-900">
+                <p className="mt-2 wrap-anywhere text-xl font-bold tabular-nums text-gray-900 sm:text-2xl">
                     {formatRwf(
                         summary.mtnMomo.netMovement
                     )}
@@ -736,9 +918,9 @@ function applyQuickFilter(
             </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-4 border-t border-gray-100 pt-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3 sm:mt-5 sm:gap-4 sm:pt-4">
             <div>
-                <p className="text-xs text-gray-500">
+                <p className="mt-1 wrap-anywhere text-sm font-semibold tabular-nums text-gray-900 sm:text-base">
                     Money In
                 </p>
 
@@ -750,7 +932,7 @@ function applyQuickFilter(
             </div>
 
             <div>
-                <p className="text-xs text-gray-500">
+                <p className="mt-1 wrap-anywhere text-sm font-semibold tabular-nums text-gray-900 sm:text-base">
                     Money Out
                 </p>
 
