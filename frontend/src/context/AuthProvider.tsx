@@ -18,11 +18,15 @@ import {
     getAccessToken,
     setAccessToken,
     setActiveBusinessId,
+    setActiveSessionId,
+    getAuthSnapshot,
+    isAuthSnapshotCurrent,
 } from "../utils/auth-token";
 
 import {
     AUTH_EXPIRED_EVENT,
     refreshAccessToken,
+    withSessionLock,
 } from "../utils/session-manager";
 
 import type {
@@ -98,6 +102,7 @@ function AuthProvider({
                 businesses
             );
 
+         setActiveSessionId(tokens.sessionId);
             setAccessToken(tokens.accessToken);
 
             setActiveBusinessId(
@@ -128,18 +133,28 @@ function AuthProvider({
 
         restorePromise.current = (async () => {
             try {
-                const tokens =
-                    await refreshAccessToken();
+               const snapshot = getAuthSnapshot();
 
-                const profile = await authApi.getMe(
-                    tokens.accessToken
-                );
+            const tokens = await refreshAccessToken();
 
-                initializeSession(
-                    tokens,
-                    profile.user,
-                    profile.businesses
+            const profile = await authApi.getMe(
+                tokens.accessToken
+            );
+
+            if (
+                !isAuthSnapshotCurrent(snapshot) ||
+                profile.sessionId !== tokens.sessionId
+            ) {
+                throw new Error(
+                    "Authentication session has changed."
                 );
+            }
+
+            initializeSession(
+                tokens,
+                profile.user,
+                profile.businesses
+            );
             } catch (error) {
                 clearSession();
 
@@ -196,12 +211,26 @@ function AuthProvider({
                 "Authentication challenge is unavailable."
             );
         }
+          const snapshot = getAuthSnapshot();
 
-        const response = await authApi.verifyOTP({
-            challengeId: challenge.challengeId,
-            otp,
+        const response = await withSessionLock(async () => {
+            if (!isAuthSnapshotCurrent(snapshot)) {
+                throw new Error(
+                    "Authentication context has changed."
+                );
+            }
+
+            return authApi.verifyOTP({
+                challengeId: challenge.challengeId,
+                otp,
+            });
         });
 
+        if (!isAuthSnapshotCurrent(snapshot)) {
+            throw new Error(
+                "Authentication context has changed."
+            );
+        }
         initializeSession(
             response,
             response.user,
@@ -231,6 +260,7 @@ function AuthProvider({
         if (!session) {
             throw new Error("Authentication required.");
         }
+        const snapshot = getAuthSnapshot();
 
         const business = session.businesses.find(
             (item) => item.id === businessId
@@ -273,6 +303,11 @@ function AuthProvider({
                 throw error;
             }
         }
+        if (!isAuthSnapshotCurrent(snapshot)) {
+            throw new Error(
+                "Authentication or business context has changed."
+            );
+        }
 
         const activeBusiness: AuthBusiness = {
             ...business,
@@ -296,33 +331,52 @@ function AuthProvider({
         );
     };
 
-    const logout = async (): Promise<void> => {
-        let accessToken = getAccessToken();
+   const logout = async (): Promise<void> => {
+    const snapshot = getAuthSnapshot();
 
-        if (!accessToken) {
-            const tokens = await refreshAccessToken();
-            accessToken = tokens.accessToken;
-        }
+    let accessToken = getAccessToken();
 
-        try {
+    if (!accessToken) {
+        const tokens = await refreshAccessToken();
+        accessToken = tokens.accessToken;
+    }
+
+    try {
+        await withSessionLock(async () => {
+            if (!isAuthSnapshotCurrent(snapshot)) {
+                throw new Error(
+                    "Authentication context has changed."
+                );
+            }
+
             await authApi.logout(accessToken);
-        } catch (error) {
-            if (
-                axios.isAxiosError(error) &&
-                error.response?.status === 401 &&
-                error.response.data?.code ===
-                    "ACCESS_TOKEN_EXPIRED"
-            ) {
-                const tokens = await refreshAccessToken();
+            clearSession();
+        });
+    } catch (error) {
+        if (
+            axios.isAxiosError(error) &&
+            error.response?.status === 401 &&
+            error.response.data?.code ===
+                "ACCESS_TOKEN_EXPIRED" &&
+            isAuthSnapshotCurrent(snapshot)
+        ) {
+            const tokens = await refreshAccessToken();
+
+            await withSessionLock(async () => {
+                if (!isAuthSnapshotCurrent(snapshot)) {
+                    throw new Error(
+                        "Authentication context has changed."
+                    );
+                }
 
                 await authApi.logout(tokens.accessToken);
-            } else {
-                throw error;
-            }
+                clearSession();
+            });
+        } else {
+            throw error;
         }
-
-        clearSession();
-    };
+    }
+};
 
     const cancelChallenge = () => {
         setChallenge(null);

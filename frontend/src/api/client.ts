@@ -7,6 +7,12 @@ import type {
 import {
     getAccessToken,
     getActiveBusinessId,
+    getAuthSnapshot,
+    isAuthSnapshotCurrent,
+} from "../utils/auth-token";
+
+import type {
+    AuthSnapshot,
 } from "../utils/auth-token";
 
 import {
@@ -21,6 +27,7 @@ import type {
 interface RetryRequestConfig
     extends InternalAxiosRequestConfig {
     _retry?: boolean;
+    _authSnapshot?: AuthSnapshot;
 }
 
 const apiClient = axios.create({
@@ -33,7 +40,18 @@ const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(
-    (config) => {
+    (config: RetryRequestConfig) => {
+        if (
+            config._authSnapshot &&
+            !isAuthSnapshotCurrent(config._authSnapshot)
+        ) {
+            throw new axios.CanceledError(
+                "Authentication or business context has changed."
+            );
+        }
+
+        config._authSnapshot ??= getAuthSnapshot();
+
         const accessToken = getAccessToken();
         const businessId = getActiveBusinessId();
 
@@ -42,16 +60,29 @@ apiClient.interceptors.request.use(
                 "Authorization",
                 `Bearer ${accessToken}`
             );
+        } else {
+            config.headers.delete("Authorization");
         }
 
-        if (
-            businessId &&
-            !config.headers.has("X-Business-Id")
-        ) {
+        if (businessId) {
+            const requestedBusinessId =
+                config.headers.get("X-Business-Id");
+
+            if (
+                requestedBusinessId &&
+                requestedBusinessId !== businessId
+            ) {
+                throw new axios.CanceledError(
+                    "Business context has changed."
+                );
+            }
+
             config.headers.set(
                 "X-Business-Id",
                 businessId
             );
+        } else {
+            config.headers.delete("X-Business-Id");
         }
 
         return config;
@@ -60,7 +91,21 @@ apiClient.interceptors.request.use(
 );
 
 apiClient.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        const config =
+            response.config as RetryRequestConfig;
+
+        if (
+            config._authSnapshot &&
+            !isAuthSnapshotCurrent(config._authSnapshot)
+        ) {
+            throw new axios.CanceledError(
+                "Response belongs to an outdated authentication context."
+            );
+        }
+
+        return response;
+    },
 
     async (error: unknown) => {
         if (!axios.isAxiosError<AuthErrorResponse>(error)) {
@@ -69,6 +114,15 @@ apiClient.interceptors.response.use(
 
         const originalRequest =
             error.config as RetryRequestConfig | undefined;
+
+        const snapshot = originalRequest?._authSnapshot;
+
+        if (
+            !snapshot ||
+            !isAuthSnapshotCurrent(snapshot)
+        ) {
+            return Promise.reject(error);
+        }
 
         const status = error.response?.status;
         const code = error.response?.data?.code;
@@ -82,6 +136,7 @@ apiClient.interceptors.response.use(
         if (
             !originalRequest ||
             originalRequest._retry ||
+            !snapshot.sessionId ||
             status !== 401 ||
             code !== "ACCESS_TOKEN_EXPIRED"
         ) {
@@ -107,7 +162,22 @@ apiClient.interceptors.response.use(
                 const refreshedSession =
                     await refreshAccessToken();
 
+                if (
+                    refreshedSession.sessionId !==
+                    snapshot.sessionId
+                ) {
+                    throw new Error(
+                        "Authentication session has changed."
+                    );
+                }
+
                 accessToken = refreshedSession.accessToken;
+            }
+
+            if (!isAuthSnapshotCurrent(snapshot)) {
+                throw new axios.CanceledError(
+                    "Authentication or business context has changed."
+                );
             }
 
             originalRequest.headers.set(
@@ -118,6 +188,7 @@ apiClient.interceptors.response.use(
             return apiClient(originalRequest);
         } catch (refreshError) {
             if (
+                isAuthSnapshotCurrent(snapshot) &&
                 axios.isAxiosError(refreshError) &&
                 refreshError.response?.status === 401
             ) {

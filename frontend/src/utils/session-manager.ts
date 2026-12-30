@@ -5,6 +5,8 @@ import { refreshSession } from "../api/auth.api";
 import {
     setAccessToken,
     clearAuthState,
+    getAuthSnapshot,
+    isAuthSnapshotCurrent,
 } from "./auth-token";
 
 import type {
@@ -37,31 +39,58 @@ async function executeRefresh(): Promise<RefreshResponse> {
     }
 }
 
-async function refreshWithLock(): Promise<RefreshResponse> {
+export async function withSessionLock<T>(
+    operation: () => Promise<T>
+): Promise<T> {
     if (
         typeof navigator !== "undefined" &&
         navigator.locks
     ) {
         return navigator.locks.request(
             "supermarket-manager-session-refresh",
-            executeRefresh
+            operation
         );
     }
 
-    return executeRefresh();
+    return operation();
 }
 
 export function refreshAccessToken(): Promise<RefreshResponse> {
     if (!refreshPromise) {
-        refreshPromise = refreshWithLock()
-            .then((response) => {
-                setAccessToken(response.accessToken);
+        const snapshot = getAuthSnapshot();
 
-                return response;
-            })
-            .finally(() => {
-                refreshPromise = null;
-            });
+        refreshPromise = withSessionLock(async () => {
+            if (!isAuthSnapshotCurrent(snapshot)) {
+                throw new Error(
+                    "Authentication context has changed."
+                );
+            }
+
+            const response = await executeRefresh();
+
+            if (!isAuthSnapshotCurrent(snapshot)) {
+                throw new Error(
+                    "Authentication context has changed."
+                );
+            }
+
+            if (
+                snapshot.sessionId &&
+                response.sessionId !== snapshot.sessionId
+            ) {
+                expireAuthentication();
+
+                throw new Error(
+                    "Authentication session has changed."
+                );
+            }
+
+            setAccessToken(response.accessToken);
+
+            return response;
+        }).finally(() => {
+            refreshPromise = null;
+        });
     }
 
     return refreshPromise;
