@@ -56,6 +56,17 @@ export async function requireBusinessAccess(
             });
             return;
         }
+                if (
+            process.env.OWNER_ONLY_MODE === "true" &&
+            membership.role !== BusinessRole.OWNER
+        ) {
+            res.status(403).json({
+                message: "Business access is currently restricted to owners.",
+                code: "OWNER_ACCESS_REQUIRED",
+            });
+
+            return;
+        }
 
         req.businessContext = {
             businessId: membership.businessId,
