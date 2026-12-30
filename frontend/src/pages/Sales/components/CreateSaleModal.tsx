@@ -67,6 +67,22 @@ function CreateSaleModal({
     const [error, setError] = useState("");
 
     useEffect(() => {
+    if (!open) {
+        return;
+    }
+
+    const previousOverflow =
+        document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+        document.body.style.overflow =
+            previousOverflow;
+    };
+}, [open]);
+
+    useEffect(() => {
         if (!open) {
             return;
         }
@@ -296,7 +312,7 @@ function CreateSaleModal({
 
             setError(
                 error?.response?.data?.message ??
-                    "Failed to create sale."
+                "Failed to create sale."
             );
         } finally {
             setLoading(false);
@@ -308,12 +324,20 @@ function CreateSaleModal({
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-xl bg-white shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-4">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="create-sale-title"
+                className="flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-xl"
+            >
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-6 sm:py-4">
                     <div>
-                        <h2 className="text-lg font-semibold text-gray-900">
+                        <h2
+                            id="create-sale-title"
+                            className="text-lg font-semibold text-gray-900"
+                        >
                             New Sale
                         </h2>
 
@@ -326,7 +350,8 @@ function CreateSaleModal({
                         type="button"
                         onClick={handleClose}
                         disabled={loading}
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        aria-label="Close new sale"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         <X size={20} />
                     </button>
@@ -334,9 +359,9 @@ function CreateSaleModal({
 
                 <form
                     onSubmit={handleSubmit}
-                    className="max-h-[calc(90vh-73px)] overflow-y-auto"
+                    className="flex min-h-0 min-w-0 flex-1 flex-col"
                 >
-                    <div className="space-y-6 p-6">
+                    <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:space-y-6 sm:p-6">
                         {loadingData ? (
                             <div className="py-12 text-center text-sm text-gray-500">
                                 Loading products, stock and customers...
@@ -345,387 +370,395 @@ function CreateSaleModal({
                             <>
                                 {/* Items */}
                                 <div>
-                                    <div className="mb-3 flex items-center justify-between">
+                                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                                         <div>
                                             <h3 className="text-sm font-semibold text-gray-900">
                                                 Sale Items
                                             </h3>
 
-                                            <p className="mt-1 text-xs text-gray-500">
-                                                Select products and enter the quantity sold.
-                                            </p>
-                                        </div>
+                        <p className="mt-1 text-xs text-gray-500">
+                            Select products and enter the quantity sold.
+                        </p>
+                    </div>
 
-                                        <button
-                                            type="button"
-                                            onClick={addItem}
-                                            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    <button
+                        type="button"
+                        onClick={addItem}
+                        className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 sm:w-auto"
+                    >
+                        <Plus size={15} />
+                        Add Item
+                    </button>
+                </div>
+
+                <div className="space-y-3">
+                    {items.map((item) => {
+                        const availableStock =
+                            stockByProductId.get(
+                                item.productId
+                            ) ?? 0;
+
+                        const lineTotal =
+                            item.quantity *
+                            item.unitPrice;
+
+            return (
+                <div
+                    key={item.id}
+                    className="min-w-0 rounded-lg border border-gray-200 p-3 sm:p-4"
+                >
+                    <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-4">
+                        {/* Product */}
+                    <div className="col-span-2 min-w-0 lg:col-span-1">
+                        
+                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
+                                Product
+                            </label>
+
+                            <select
+                                value={
+                                    item.productId
+                                }
+                                onChange={(
+                                    event
+                                ) =>
+                                    handleProductChange(
+                                        item.id,
+                                        event
+                                            .target
+                                            .value
+                                    )
+                                }
+                                className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-gray-500 sm:text-sm"
+                            >
+                                <option value="">
+                                    Select product
+                                </option>
+
+                                {products.map(
+                                    (
+                                        product
+                                    ) => (
+                                        <option
+                                            key={
+                                                product.id
+                                            }
+                                            value={
+                                                product.id
+                                            }
+                                            disabled={
+                                                (stockByProductId.get(
+                                                    product.id
+                                                ) ??
+                                                    0) <=
+                                                0
+                                            }
                                         >
-                                            <Plus size={15} />
-                                            Add Item
-                                        </button>
-                                    </div>
+                                            {
+                                                product.name
+                                            }{" "}
+                                            —{" "}
+                                            {
+                                                product.sku
+                                            }
+                                        </option>
+                                    )
+                                )}
+                            </select>
 
-                                    <div className="space-y-3">
-                                        {items.map((item) => {
-                                            const availableStock =
-                                                stockByProductId.get(
-                                                    item.productId
-                                                ) ?? 0;
+                            {item.productId && (
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Available:{" "}
+                                    {
+                                        availableStock
+                                    }
+                                </p>
+                            )}
+                        </div>
 
-                                            const lineTotal =
-                                                item.quantity *
-                                                item.unitPrice;
+                        {/* Quantity */}
+                            <div className="min-w-0">
+                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
+                                Quantity
+                            </label>
 
-                                            return (
-                                                <div
-                                                    key={item.id}
-                                                    className="rounded-lg border border-gray-200 p-4"
-                                                >
-                                                    <div className="grid gap-4 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
-                                                        {/* Product */}
-                                                        <div>
-                                                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
-                                                                Product
-                                                            </label>
-
-                                                            <select
-                                                                value={
-                                                                    item.productId
-                                                                }
-                                                                onChange={(
-                                                                    event
-                                                                ) =>
-                                                                    handleProductChange(
-                                                                        item.id,
-                                                                        event
-                                                                            .target
-                                                                            .value
-                                                                    )
-                                                                }
-                                                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                                                            >
-                                                                <option value="">
-                                                                    Select product
-                                                                </option>
-
-                                                                {products.map(
-                                                                    (
-                                                                        product
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                product.id
-                                                                            }
-                                                                            value={
-                                                                                product.id
-                                                                            }
-                                                                            disabled={
-                                                                                (stockByProductId.get(
-                                                                                    product.id
-                                                                                ) ??
-                                                                                    0) <=
-                                                                                0
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                product.name
-                                                                            }{" "}
-                                                                            —{" "}
-                                                                            {
-                                                                                product.sku
-                                                                            }
-                                                                        </option>
-                                                                    )
-                                                                )}
-                                                            </select>
-
-                                                            {item.productId && (
-                                                                <p className="mt-1 text-xs text-gray-500">
-                                                                    Available:{" "}
-                                                                    {
-                                                                        availableStock
-                                                                    }
-                                                                </p>
-                                                            )}
-                                                        </div>
-
-                                                        {/* Quantity */}
-                                                        <div>
-                                                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
-                                                                Quantity
-                                                            </label>
-
-                                                            <input
-                                                                type="number"
-                                                                min="1"
-                                                                max={
-                                                                    availableStock ||
-                                                                    undefined
-                                                                }
-                                                                value={
-                                                                    item.quantity
-                                                                }
-                                                                onChange={(
-                                                                    event
-                                                                ) =>
-                                                                    updateItem(
-                                                                        item.id,
-                                                                        {
-                                                                            quantity:
-                                                                                Number(
-                                                                                    event
-                                                                                        .target
-                                                                                        .value
-                                                                                ),
-                                                                        }
-                                                                    )
-                                                                }
-                                                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                                                            />
-                                                        </div>
-
-                                                        {/* Unit price */}
-                                                        <div>
-                                                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
-                                                                Selling Price
-                                                            </label>
-
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                step="0.01"
-                                                                value={
-                                                                    item.unitPrice
-                                                                }
-                                                                onChange={(
-                                                                    event
-                                                                ) =>
-                                                                    updateItem(
-                                                                        item.id,
-                                                                        {
-                                                                            unitPrice:
-                                                                                Number(
-                                                                                    event
-                                                                                        .target
-                                                                                        .value
-                                                                                ),
-                                                                        }
-                                                                    )
-                                                                }
-                                                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                                                            />
-                                                        </div>
-
-                                                        {/* Line total */}
-                                                        <div>
-                                                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
-                                                                Total
-                                                            </label>
-
-                                                            <div className="rounded-lg bg-gray-50 px-3 py-2 text-sm font-medium text-gray-900">
-                                                                {formatRwf(
-                                                                    lineTotal
-                                                                )}
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Remove */}
-                                                        <div className="flex items-end">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    removeItem(
-                                                                        item.id
-                                                                    )
-                                                                }
-                                                                disabled={
-                                                                    items.length ===
-                                                                    1
-                                                                }
-                                                                className="rounded-lg border border-gray-300 p-2 text-gray-500 hover:bg-gray-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-                                                                title="Remove item"
-                                                            >
-                                                                <Trash2
-                                                                    size={
-                                                                        17
-                                                                    }
-                                                                />
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-
-                                {/* Payment */}
-                                <div className="grid gap-6 lg:grid-cols-2">
-                                    <div>
-                                        <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                                            Payment Method
-                                        </label>
-
-                                        <select
-                                            value={paymentMethod}
-                                            onChange={(
-                                                event
-                                            ) => {
-                                                const method =
+                            <input
+                                type="number"
+                                min="1"
+                                max={
+                                    availableStock ||
+                                    undefined
+                                }
+                                value={
+                                    item.quantity
+                                }
+                                onChange={(
+                                    event
+                                ) =>
+                                    updateItem(
+                                        item.id,
+                                        {
+                                            quantity:
+                                                Number(
                                                     event
                                                         .target
-                                                        .value as SalePaymentMethod;
-
-                                                setPaymentMethod(
-                                                    method
-                                                );
-
-                                                if (
-                                                    method !==
-                                                    "CREDIT"
-                                                ) {
-                                                    setCustomerId(
-                                                        ""
-                                                    );
-                                                }
-                                            }}
-                                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                                        >
-                                            <option value="CASH">
-                                                Cash
-                                            </option>
-
-                                            <option value="MTN_MOMO">
-                                                MTN MoMo
-                                            </option>
-
-                                            <option value="CREDIT">
-                                                Credit
-                                            </option>
-                                        </select>
-                                    </div>
-
-                                    {paymentMethod ===
-                                        "CREDIT" && (
-                                        <div>
-                                            <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                                                Customer
-                                            </label>
-
-                                            <select
-                                                value={
-                                                    customerId
-                                                }
-                                                onChange={(
-                                                    event
-                                                ) =>
-                                                    setCustomerId(
-                                                        event
-                                                            .target
-                                                            .value
-                                                    )
-                                                }
-                                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                                            >
-                                                <option value="">
-                                                    Select customer
-                                                </option>
-
-                                                {customers.map(
-                                                    (
-                                                        customer
-                                                    ) => (
-                                                        <option
-                                                            key={
-                                                                customer.id
-                                                            }
-                                                            value={
-                                                                customer.id
-                                                            }
-                                                        >
-                                                            {
-                                                                customer.name
-                                                            }{" "}
-                                                            —{" "}
-                                                            {
-                                                                customer.phone
-                                                            }
-                                                        </option>
-                                                    )
-                                                )}
-                                            </select>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Notes */}
-                                <div>
-                                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                                        Notes
-                                    </label>
-
-                                    <textarea
-                                        value={notes}
-                                        onChange={(event) =>
-                                            setNotes(
-                                                event.target
-                                                    .value
-                                            )
+                                                        .value
+                                                ),
                                         }
-                                        rows={3}
-                                        placeholder="Optional sale notes..."
-                                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
-                                    />
-                                </div>
+                                    )
+                                }
+                                inputMode="numeric"
+                            className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-gray-500 sm:text-sm"
+                            />
+                        </div>
 
-                                {/* Error */}
-                                {error && (
-                                    <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
-                                        {error}
-                                    </div>
-                                )}
+                        {/* Unit price */}
+                    <div className="min-w-0">
+                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
+                                Selling Price
+                            </label>
 
-                                {/* Total */}
-                                <div className="flex items-center justify-between rounded-lg bg-gray-50 p-4">
-                                    <span className="text-sm font-medium text-gray-600">
-                                        Sale Total
-                                    </span>
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                inputMode="decimal"
+                                value={
+                                    item.unitPrice
+                                }
+                                onChange={(
+                                    event
+                                ) =>
+                                    updateItem(
+                                        item.id,
+                                        {
+                                            unitPrice:
+                                                Number(
+                                                    event
+                                                        .target
+                                                        .value
+                                                ),
+                                        }
+                                    )
+                                }
+                            className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-gray-500 sm:text-sm"
+                            />
+                        </div>
 
-                                    <span className="text-xl font-bold text-gray-900">
-                                        {formatRwf(
-                                            totalAmount
-                                        )}
-                                    </span>
-                                </div>
-                            </>
-                        )}
+                        {/* Line total */}
+                        <div className="min-w-0">
+                            <label className="mb-1.5 block text-xs font-medium text-gray-700">
+                                Total
+                            </label>
+
+                            <div className="flex min-h-11 min-w-0 items-center wrap-anywhere rounded-lg bg-gray-50 px-3 py-2 text-sm font-medium tabular-nums text-gray-900">
+                            {formatRwf(lineTotal)}
+                        </div>
+                        </div>
+
+                        {/* Remove */}
+                        <div className="flex items-end justify-end">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    removeItem(
+                                        item.id
+                                    )
+                                }
+                                disabled={
+                                    items.length ===
+                                    1
+                                }
+                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
+                                title="Remove item"
+                                aria-label="Remove sale item"
+                            >
+                                <Trash2
+                                    size={
+                                        17
+                                    }
+                                />
+                            </button>
+                        </div>
                     </div>
+                </div>
+            );
+        })}
+    </div>
+</div>
 
-                    {/* Footer */}
-                    <div className="flex justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
-                        <button
-                            type="button"
-                            onClick={handleClose}
-                            disabled={loading}
-                            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            Cancel
-                        </button>
+{/* Payment */}
+<div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-6">
+    <div>
+        <label className="mb-1.5 block text-sm font-medium text-gray-700">
+            Payment Method
+        </label>
 
-                        <button
-                            type="submit"
-                            disabled={
-                                loading ||
-                                loadingData
+        <select
+            value={paymentMethod}
+            onChange={(
+                event
+            ) => {
+                const method =
+                    event
+                        .target
+                        .value as SalePaymentMethod;
+
+                            setPaymentMethod(
+                                method
+                            );
+
+                            if (
+                                method !==
+                                "CREDIT"
+                            ) {
+                                setCustomerId(
+                                    ""
+                                );
                             }
-                            className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {loading
-                                ? "Creating..."
-                                : "Create Sale"}
-                        </button>
+                        }}
+                    className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-gray-500 sm:text-sm"
+                    >
+                        <option value="CASH">
+                            Cash
+                        </option>
+
+                        <option value="MTN_MOMO">
+                            MTN MoMo
+                        </option>
+
+                        <option value="CREDIT">
+                            Credit
+                        </option>
+                    </select>
+                </div>
+
+                {paymentMethod ===
+                    "CREDIT" && (
+                        <div>
+                            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                                Customer
+                            </label>
+
+                            <select
+                                value={
+                                    customerId
+                                }
+                                onChange={(
+                                    event
+                                ) =>
+                                    setCustomerId(
+                                        event
+                                            .target
+                                            .value
+                                    )
+                                }
+                            className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-gray-500 sm:text-sm"
+                            >
+                                <option value="">
+                                    Select customer
+                                </option>
+
+                                {customers.map(
+                                    (
+                                        customer
+                                    ) => (
+                                        <option
+                                            key={
+                                                customer.id
+                                            }
+                                            value={
+                                                customer.id
+                                            }
+                                        >
+                                            {
+                                                customer.name
+                                            }{" "}
+                                            —{" "}
+                                            {
+                                                customer.phone
+                                            }
+                                        </option>
+                                    )
+                                )}
+                            </select>
+                        </div>
+                    )}
+            </div>
+
+            {/* Notes */}
+            <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                    Notes
+                </label>
+
+                <textarea
+                    value={notes}
+                    onChange={(event) =>
+                        setNotes(
+                            event.target
+                                .value
+                        )
+                    }
+                    rows={3}
+                    placeholder="Optional sale notes..."
+                className="block min-h-11 w-full min-w-0 max-w-full rounded-lg border border-gray-300 px-3 py-2 text-base outline-none focus:border-gray-500 sm:text-sm"
+                />
+            </div>
+
+            {/* Error */}
+            {error && (
+                <div className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+                    {error}
+                </div>
+            )}
+
+            
+        </>
+    )}
+</div>
+
+                    {/* Persistent footer */}
+                <div className="shrink-0 space-y-3 border-t border-gray-200 bg-white px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+
+                {!loadingData && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+
+                        <span className="text-sm font-medium text-gray-600">
+                            Sale Total
+                        </span>
+
+                        <span className="min-w-0 wrap-anywhere text-xl font-bold tabular-nums text-gray-900 sm:text-2xl">
+                            {formatRwf(totalAmount)}
+                        </span>
+
                     </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:justify-end">
+
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        disabled={loading}
+                        className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="submit"
+                        disabled={loading || loadingData}
+                        className="min-h-11 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {loading
+                            ? "Creating..."
+                            : "Create Sale"}
+                    </button>
+
+                </div>
+
+                </div>
                 </form>
             </div>
         </div>

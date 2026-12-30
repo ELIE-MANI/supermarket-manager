@@ -7,6 +7,10 @@ import {
 } from "../../../api/sales.api";
 
 import { formatRwf } from "../../../utils/format";
+import {
+    MobileRecord,
+    RecordField,
+} from "../../../components/ui/MobileRecord";
 
 interface SaleDetailsModalProps {
     saleId: string | null;
@@ -25,6 +29,21 @@ function SaleDetailsModal({
 
     const [error, setError] =
         useState("");
+useEffect(() => {
+    if (!saleId) {
+        return;
+    }
+
+    const previousOverflow =
+        document.body.style.overflow;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+        document.body.style.overflow =
+            previousOverflow;
+    };
+}, [saleId]);
 
     useEffect(() => {
         if (!saleId) {
@@ -59,13 +78,21 @@ function SaleDetailsModal({
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="max-h-[90vh] w-full max-w-4xl overflow-hidden rounded-xl bg-white shadow-xl">
-                <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:p-4">
+    <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sale-details-title"
+        className="flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-white shadow-xl sm:h-auto sm:max-h-[92dvh] sm:max-w-4xl sm:rounded-xl"
+    >
+               <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-6 sm:py-4">
                     <div>
-                        <h2 className="text-lg font-semibold text-gray-900">
-                            Sale Details
-                        </h2>
+                        <h2
+                    id="sale-details-title"
+                    className="text-lg font-semibold text-gray-900"
+                >
+                    Sale Details
+                </h2>
 
                         {sale && (
                             <p className="mt-1 text-sm text-gray-500">
@@ -77,13 +104,14 @@ function SaleDetailsModal({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                    >
+                        aria-label="Close sale details"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100"
+                        >
                         <X size={20} />
-                    </button>
+                        </button>
                 </div>
 
-                <div className="max-h-[calc(90vh-73px)] overflow-y-auto p-6">
+                <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6">
                     {loading && (
                         <div className="py-12 text-center text-sm text-gray-500">
                             Loading sale details...
@@ -97,13 +125,13 @@ function SaleDetailsModal({
                     )}
 
                     {!loading && !error && sale && (
-                        <div className="space-y-6">
-                            <div className="grid gap-4 md:grid-cols-4">
+                        <div className="min-w-0 space-y-4 sm:space-y-6">
+                            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
                                 <div>
                                     <p className="text-xs text-gray-500">
                                         Date
                                     </p>
-                                    <p className="mt-1 text-sm font-medium text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-sm font-medium text-gray-900">
                                         {new Date(
                                             sale.saleDate
                                         ).toLocaleString(
@@ -122,7 +150,7 @@ function SaleDetailsModal({
                                     <p className="text-xs text-gray-500">
                                         Customer
                                     </p>
-                                    <p className="mt-1 text-sm font-medium text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-sm font-medium text-gray-900">
                                         {sale.customer
                                             ?.name ??
                                             "Walk-in customer"}
@@ -133,7 +161,7 @@ function SaleDetailsModal({
                                     <p className="text-xs text-gray-500">
                                         Payment
                                     </p>
-                                    <p className="mt-1 text-sm font-medium text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-sm font-medium text-gray-900">
                                         {sale.paymentMethod ===
                                         "MTN_MOMO"
                                             ? "MTN MoMo"
@@ -148,7 +176,7 @@ function SaleDetailsModal({
                                     <p className="text-xs text-gray-500">
                                         Phone
                                     </p>
-                                    <p className="mt-1 text-sm font-medium text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-sm font-medium text-gray-900">
                                         {sale.customer
                                             ?.phone ??
                                             "—"}
@@ -160,9 +188,56 @@ function SaleDetailsModal({
                                 <h3 className="mb-3 text-sm font-semibold text-gray-900">
                                     Items
                                 </h3>
+                                  {/* Mobile sale items */}
+<div className="space-y-3 md:hidden">
 
-                                <div className="overflow-x-auto rounded-lg border border-gray-200">
-                                    <table className="w-full text-left text-sm">
+    {sale.items.map((item) => (
+        <MobileRecord key={item.id}>
+
+            <h4 className="wrap-anywhere text-sm font-semibold text-gray-900">
+                {item.product.name}
+            </h4>
+
+            <p className="mt-1 wrap-anywhere text-xs text-gray-500">
+                SKU: {item.product.sku}
+            </p>
+
+            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+
+                <RecordField
+                    label="Quantity"
+                    value={item.quantity}
+                />
+
+                <RecordField
+                    label="Buying Cost"
+                    value={formatRwf(item.unitCost)}
+                />
+
+                <RecordField
+                    label="Selling Price"
+                    value={formatRwf(item.unitPrice)}
+                />
+
+                <RecordField
+                    label="Total"
+                    value={formatRwf(item.totalPrice)}
+                />
+
+                <RecordField
+                    label="Gross Profit"
+                    value={formatRwf(item.grossProfit)}
+                    className="col-span-2"
+                />
+
+            </dl>
+
+        </MobileRecord>
+    ))}
+
+</div>
+                                <div className="hidden min-w-0 overflow-x-auto rounded-lg border border-gray-200 md:block">
+                                    <table className="w-full min-w-170 text-left text-sm">
                                         <thead>
                                             <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                                                 <th className="px-4 py-3">
@@ -254,37 +329,37 @@ function SaleDetailsModal({
                                 </div>
                             </div>
 
-                            <div className="grid gap-4 md:grid-cols-3">
-                                <div className="rounded-lg bg-gray-50 p-4">
+                            <div className="grid min-w-0 grid-cols-1 gap-3 min-[480px]:grid-cols-3 sm:gap-4">
+                                <div className="min-w-0 rounded-lg bg-gray-50 p-3 sm:p-4">
                                     <p className="text-sm text-gray-500">
                                         Sale Total
                                     </p>
 
-                                    <p className="mt-1 text-lg font-bold text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-lg font-bold tabular-nums text-gray-900">
                                         {formatRwf(
                                             sale.totalAmount
                                         )}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-gray-50 p-4">
+                                <div className="min-w-0 rounded-lg bg-gray-50 p-3 sm:p-4">
                                     <p className="text-sm text-gray-500">
                                         Cost of Goods
                                     </p>
 
-                                    <p className="mt-1 text-lg font-bold text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-lg font-bold tabular-nums text-gray-900">
                                         {formatRwf(
                                             sale.totalCost
                                         )}
                                     </p>
                                 </div>
 
-                                <div className="rounded-lg bg-gray-50 p-4">
+                                <div className="min-w-0 rounded-lg bg-gray-50 p-3 sm:p-4">
                                     <p className="text-sm text-gray-500">
                                         Gross Profit
                                     </p>
 
-                                    <p className="mt-1 text-lg font-bold text-gray-900">
+                                    <p className="mt-1 wrap-anywhere text-lg font-bold tabular-nums text-gray-900">
                                         {formatRwf(
                                             sale.grossProfit
                                         )}
@@ -298,7 +373,7 @@ function SaleDetailsModal({
                                         Notes
                                     </p>
 
-                                    <p className="mt-1 text-sm text-gray-700">
+                                    <p className="mt-1 wrap-anywhere text-sm text-gray-700">
                                         {sale.notes}
                                     </p>
                                 </div>
