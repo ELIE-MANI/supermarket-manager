@@ -157,7 +157,7 @@ function SalesTable({
             {/* Tablet and desktop table */}
             <div className="hidden min-w-0 overflow-x-auto md:block">
 
-                <table className="w-full min-w-[720px] text-left text-sm">
+                <table className="w-full min-w-180 text-left text-sm">
 
                     <thead>
                         <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">

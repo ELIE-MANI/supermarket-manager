@@ -231,7 +231,7 @@ function CategoriesPage() {
                                 : "No categories found. Create your first category."}
                         </p>
                     </div>
-          
+
                      ) : (
     <>
         {/* Mobile category cards */}

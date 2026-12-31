@@ -5,7 +5,7 @@ import {
     createProduct,
     type CreateProductInput,
 } from "../../api/products.api";
-import { 
+import {
     getCategories,
     type Category,
 } from "../../api/categories.api";
@@ -182,7 +182,7 @@ function AddProductModal({
         onClose();
     }
 
-    
+
    return (
     <ResponsiveModal
            open={open}
@@ -380,7 +380,7 @@ function AddProductModal({
                 </form>
            </ResponsiveModal>
 );
-    
+
 }
 
 export default AddProductModal;
