@@ -1,6 +1,12 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Pencil, Plus, Search, Tags, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Search, Tags, Trash2, } from "lucide-react";
+import {
+    MobileRecord,
+    RecordField,
+} from "../../components/ui/MobileRecord";
+
+import ResponsiveModal from "../../components/ui/ResponsiveModal";
 
 import {
     createCategory,
@@ -150,10 +156,10 @@ function CategoriesPage() {
     }
 
     return (
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
+                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                         Categories
                     </h1>
                     <p className="mt-1 text-sm text-gray-500">
@@ -164,7 +170,7 @@ function CategoriesPage() {
                 <button
                     type="button"
                     onClick={openCreateModal}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800"
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 sm:w-auto"
                 >
                     <Plus size={18} />
                     Add Category
@@ -199,6 +205,7 @@ function CategoriesPage() {
                     <div className="relative w-full sm:max-w-sm">
                         <Search
                             size={18}
+                            aria-label="Search categories"
                             className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                         />
                         <input
@@ -206,8 +213,8 @@ function CategoriesPage() {
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Search categories..."
-                            className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-gray-500"
-                        />
+                           className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-base outline-none focus:border-gray-500 sm:text-sm"
+                       />
                     </div>
                 </div>
 
@@ -224,8 +231,83 @@ function CategoriesPage() {
                                 : "No categories found. Create your first category."}
                         </p>
                     </div>
-                ) : (
-                    <div className="mt-5 overflow-x-auto">
+          
+                     ) : (
+    <>
+        {/* Mobile category cards */}
+        <div className="mt-4 space-y-3 md:hidden">
+
+            {filteredCategories.map((category) => (
+                <MobileRecord key={category.id}>
+
+                    <div className="flex min-w-0 items-start gap-3">
+
+                        <div className="shrink-0 rounded-lg bg-gray-100 p-2.5">
+                            <Tags
+                                size={20}
+                                className="text-gray-600"
+                            />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+
+                            <h3 className="wrap-anywhere text-sm font-semibold text-gray-900">
+                                {category.name}
+                            </h3>
+
+                            <p className="mt-1 wrap-anywhere text-sm text-gray-500">
+                                {category.description ||
+                                    "No description"}
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                    <dl className="mt-3 border-t border-gray-100 pt-3">
+                        <RecordField
+                            label="Created"
+                            value={new Date(
+                                category.createdAt
+                            ).toLocaleDateString()}
+                        />
+                    </dl>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                openEditModal(category)
+                            }
+                            aria-label={`Edit ${category.name}`}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                            <Pencil size={15} />
+                            Edit
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                void handleDelete(category)
+                            }
+                            aria-label={`Delete ${category.name}`}
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                        >
+                            <Trash2 size={15} />
+                            Delete
+                        </button>
+
+                    </div>
+
+                </MobileRecord>
+            ))}
+
+        </div>
+
+        {/* Tablet and desktop table */}
+        <div className="mt-5 hidden min-w-0 overflow-x-auto md:block">
                         <table className="w-full min-w-150 text-left text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
@@ -278,107 +360,116 @@ function CategoriesPage() {
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                             </table>
                     </div>
+                    </>
                 )}
             </Card>
 
-            {modalOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
-                        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-                            <div>
-                                <h2 className="text-lg font-semibold text-gray-900">
-                                    {editingCategory ? "Edit Category" : "Add Category"}
-                                </h2>
-                                <p className="mt-1 text-sm text-gray-500">
-                                    {editingCategory
-                                        ? "Update the category details."
-                                        : "Create a category for your products."}
-                                </p>
-                            </div>
+          <ResponsiveModal
+    open={modalOpen}
+    title={
+        editingCategory
+            ? "Edit Category"
+            : "Add Category"
+    }
+    description={
+        editingCategory
+            ? "Update the category details."
+            : "Create a category for your products."
+    }
+    onClose={closeModal}
+    busy={submitting}
+    size="sm"
+>
+    <form
+        onSubmit={handleSubmit}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
+        <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:space-y-5 sm:p-6">
 
-                            <button
-                                type="button"
-                                onClick={closeModal}
-                                disabled={submitting}
-                                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
-                                aria-label="Close"
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <form onSubmit={handleSubmit}>
-                            <div className="space-y-5 px-6 py-6">
-                                {error && modalOpen && (
-                                    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                                        {error}
-                                    </div>
-                                )}
-
-                                <div>
-                                    <label
-                                        htmlFor="categoryName"
-                                        className="mb-1.5 block text-sm font-medium text-gray-700"
-                                    >
-                                        Category Name *
-                                    </label>
-                                    <input
-                                        id="categoryName"
-                                        value={name}
-                                        onChange={(event) => setName(event.target.value)}
-                                        maxLength={100}
-                                        required
-                                        placeholder="e.g. Drinks"
-                                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-500"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label
-                                        htmlFor="categoryDescription"
-                                        className="mb-1.5 block text-sm font-medium text-gray-700"
-                                    >
-                                        Description
-                                    </label>
-                                    <textarea
-                                        id="categoryDescription"
-                                        value={description}
-                                        onChange={(event) => setDescription(event.target.value)}
-                                        rows={3}
-                                        placeholder="Optional description"
-                                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-500"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex justify-end gap-3 border-t border-gray-200 px-6 py-4">
-                                <button
-                                    type="button"
-                                    onClick={closeModal}
-                                    disabled={submitting}
-                                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                                >
-                                    Cancel
-                                </button>
-
-                                <button
-                                    type="submit"
-                                    disabled={submitting}
-                                    className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
-                                >
-                                    {submitting
-                                        ? "Saving..."
-                                        : editingCategory
-                                          ? "Save Changes"
-                                          : "Create Category"}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+            {error && modalOpen && (
+                <div
+                    role="alert"
+                    className="wrap-anywhere rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                    {error}
                 </div>
             )}
+
+            <div className="min-w-0">
+
+                <label
+                    htmlFor="categoryName"
+                    className="mb-1.5 block text-sm font-medium text-gray-700"
+                >
+                    Category Name *
+                </label>
+
+                <input
+                    id="categoryName"
+                    value={name}
+                    onChange={(event) =>
+                        setName(event.target.value)
+                    }
+                    maxLength={100}
+                    required
+                    placeholder="e.g. Drinks"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-gray-500 sm:text-sm"
+                />
+
+            </div>
+
+            <div className="min-w-0">
+
+                <label
+                    htmlFor="categoryDescription"
+                    className="mb-1.5 block text-sm font-medium text-gray-700"
+                >
+                    Description
+                </label>
+
+                <textarea
+                    id="categoryDescription"
+                    value={description}
+                    onChange={(event) =>
+                        setDescription(event.target.value)
+                    }
+                    rows={4}
+                    placeholder="Optional description"
+                    className="w-full min-w-0 resize-y rounded-lg border border-gray-300 px-3 py-2.5 text-base outline-none focus:border-gray-500 sm:text-sm"
+                />
+
+            </div>
+
+        </div>
+
+        <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-gray-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex sm:justify-end sm:px-6 sm:py-4">
+
+            <button
+                type="button"
+                onClick={closeModal}
+                disabled={submitting}
+                className="min-h-11 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                Cancel
+            </button>
+
+            <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-11 rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                {submitting
+                    ? "Saving..."
+                    : editingCategory
+                      ? "Save Changes"
+                      : "Create Category"}
+            </button>
+
+        </div>
+    </form>
+</ResponsiveModal>
         </div>
     );
 }
