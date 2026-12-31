@@ -410,7 +410,7 @@ function CreateSaleModal({
                     <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-4">
                         {/* Product */}
                     <div className="col-span-2 min-w-0 lg:col-span-1">
-                        
+
                             <label className="mb-1.5 block text-xs font-medium text-gray-700">
                                 Product
                             </label>
@@ -713,7 +713,7 @@ function CreateSaleModal({
                 </div>
             )}
 
-            
+
         </>
     )}
 </div>
