@@ -137,7 +137,7 @@ function PurchaseDetailsModal({
                             </div>
 
                             <div className="hidden overflow-x-auto rounded-lg border border-gray-200 md:block">
-                                <table className="w-full min-w-[620px] text-right text-sm">
+                                <table className="w-full min-w-155 text-right text-sm">
                                     <thead className="bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                                         <tr>
                                             <th className="w-2/5 px-4 py-3 text-left">Product</th>
