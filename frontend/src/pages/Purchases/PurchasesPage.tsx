@@ -17,19 +17,19 @@ function PurchasesPage() {
     const [error, setError] = useState("");
     const [createModalOpen, setCreateModalOpen] = useState(false);
     const [selectedPurchaseId, setSelectedPurchaseId] =
-    useState<string | null>(null);
+        useState<string | null>(null);
     const navigate = useNavigate();
-const [searchParams] = useSearchParams();
+    const [searchParams] = useSearchParams();
 
-const initialProductId =
-    searchParams.get("productId") || undefined;
+    const initialProductId =
+        searchParams.get("productId") || undefined;
 
-const quantityParam = Number(searchParams.get("quantity"));
+    const quantityParam = Number(searchParams.get("quantity"));
 
-const initialQuantity =
-    Number.isInteger(quantityParam) && quantityParam > 0
-        ? quantityParam
-        : undefined;
+    const initialQuantity =
+        Number.isInteger(quantityParam) && quantityParam > 0
+            ? quantityParam
+            : undefined;
 
     const loadPurchases = async () => {
         try {
@@ -77,18 +77,18 @@ const initialQuantity =
     }, [purchases, search]);
 
     function handleClosePurchaseModal() {
-    setCreateModalOpen(false);
+        setCreateModalOpen(false);
 
-    if (initialProductId) {
-        navigate("/purchases", { replace: true });
+        if (initialProductId) {
+            navigate("/purchases", { replace: true });
+        }
     }
-}
 
     return (
-        <div className="space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
+                    <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
                         Purchases
                     </h1>
 
@@ -103,7 +103,7 @@ const initialQuantity =
                     onClick={() =>
                         setCreateModalOpen(true)
                     }
-                    className="inline-flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+                    className="inline-flex min-h-11 w-full shrink-0 items-center justify-center sm:w-auto gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
                 >
                     <Plus size={18} />
                     New Purchase
@@ -112,20 +112,21 @@ const initialQuantity =
 
             <Card>
                 <div className="mb-4 flex items-center gap-3">
-                    <div className="relative max-w-sm flex-1">
+                    <div className="relative min-w-0 flex-1 sm:max-w-sm">
                         <Search
                             size={18}
-                            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                         />
 
                         <input
-                            type="text"
+                            type="search"
+                            aria-label="Search purchases"
                             value={search}
                             onChange={(event) =>
                                 setSearch(event.target.value)
                             }
                             placeholder="Search purchases..."
-                            className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-3 text-sm outline-none focus:border-gray-500"
+                            className="min-h-11 w-full rounded-lg border border-gray-300 py-2 pl-10 pr-3 text-base sm:text-sm outline-none focus:border-gray-500"
                         />
                     </div>
                 </div>
@@ -142,27 +143,25 @@ const initialQuantity =
                     </p>
                 ) : (
                     <PurchasesTable
-                purchases={filteredPurchases}
-                onView={(purchase) =>
-                    setSelectedPurchaseId(purchase.id)
-                }
-            />
+                        purchases={filteredPurchases}
+                        onView={(purchase) => setSelectedPurchaseId(purchase.id)}
+                    />
                 )}
             </Card>
 
-           <CreatePurchaseModal
-            open={createModalOpen}
-            onClose={handleClosePurchaseModal}
-            onCreated={loadPurchases}
-            initialProductId={initialProductId}
-            initialQuantity={initialQuantity}
-        />
+            <CreatePurchaseModal
+                open={createModalOpen}
+                onClose={handleClosePurchaseModal}
+                onCreated={loadPurchases}
+                initialProductId={initialProductId}
+                initialQuantity={initialQuantity}
+            />
 
-           <PurchaseDetailsModal
-            purchaseId={selectedPurchaseId}
-            onClose={() => setSelectedPurchaseId(null)}
-        />
-                </div>
+            <PurchaseDetailsModal
+                purchaseId={selectedPurchaseId}
+                onClose={() => setSelectedPurchaseId(null)}
+            />
+        </div>
     );
 }
 

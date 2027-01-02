@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 
 import {
     createPurchase,
@@ -9,6 +9,7 @@ import {
     getProducts,
     type Product,
 } from "../../../api/products.api";
+import ResponsiveModal from "../../../components/ui/ResponsiveModal";
 import { formatRwf } from "../../../utils/format";
 
 interface CreatePurchaseModalProps {
@@ -262,225 +263,117 @@ function CreatePurchaseModal({
         }
     };
 
-    if (!open) {
-        return null;
-    }
+    const inputClass = "mt-1 min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base font-normal outline-none focus:border-gray-500 sm:text-sm";
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-xl">
-                <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900">
-                            New Purchase
-                        </h2>
-                        <p className="mt-1 text-sm text-gray-500">
-                            Record products purchased from a supplier.
-                        </p>
-                    </div>
+        <ResponsiveModal
+            open={open}
+            title="New Purchase"
+            description="Record products purchased from a supplier."
+            onClose={handleClose}
+            busy={submitting}
+            size="lg"
+        >
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                    <section className="space-y-3">
+                        <h3 className="text-sm font-semibold text-gray-900">Purchase Items</h3>
+                        {items.map((item, index) => {
+                            const quantity = Number(item.quantity) || 0;
+                            const unitCost = Number(item.unitCost) || 0;
+                            const itemTotal = quantity * unitCost;
+                            const selectedProduct = products.find((product) => product.id === item.productId);
 
-                    <button
-                        type="button"
-                        onClick={handleClose}
-                        disabled={submitting}
-                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                    >
-                        <X size={20} />
-                    </button>
-                </div>
-
-                <form
-                    onSubmit={handleSubmit}
-                    className="space-y-6 p-6"
-                >
-                    {error && (
-                        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                            {error}
-                        </div>
-                    )}
-
-                    <div>
-                        <div className="mb-3 flex items-center justify-between">
-                            <div>
-                                <h3 className="text-sm font-semibold text-gray-900">
-                                    Purchase Items
-                                </h3>
-                                <p className="text-xs text-gray-500">
-                                    Add every product included in this purchase.
-                                </p>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={addItem}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                            >
-                                <Plus size={16} />
-                                Add Item
-                            </button>
-                        </div>
-
-                        <div className="overflow-x-auto rounded-lg border border-gray-200">
-                            <table className="w-full min-w-175 text-sm">
-                                <thead className="bg-gray-50">
-                                    <tr>
-                                        <th className="px-4 py-3 text-left font-medium text-gray-600">
+                            return (
+                                <div
+                                    key={item.id}
+                                    role="group"
+                                    aria-label={`Purchase item ${index + 1}`}
+                                    className="grid min-w-0 grid-cols-2 items-start gap-3 rounded-lg border border-gray-200 p-3 text-sm font-medium text-gray-700 lg:grid-cols-[2fr_1fr_1.2fr_1.2fr_auto]"
+                                >
+                                    <div className="col-span-2 min-w-0 lg:col-span-1">
+                                        <label>
                                             Product
-                                        </th>
-                                        <th className="px-4 py-3 text-left font-medium text-gray-600">
-                                            Quantity
-                                        </th>
-                                        <th className="px-4 py-3 text-left font-medium text-gray-600">
-                                            Unit Cost
-                                        </th>
-                                        <th className="px-4 py-3 text-right font-medium text-gray-600">
+                                            <select
+                                                value={item.productId}
+                                                onChange={(event) => handleProductChange(item.id, event.target.value)}
+                                                disabled={loadingProducts || submitting}
+                                                className={inputClass}
+                                            >
+                                                <option value="">
+                                                    {loadingProducts ? "Loading products..." : "Select product"}
+                                                </option>
+                                                {products.map((product) => (
+                                                    <option key={product.id} value={product.id}>
+                                                        {product.name} ({product.sku})
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        {selectedProduct && (
+                                            <p className="mt-1 wrap-anywhere text-xs font-normal text-gray-600">
+                                                {selectedProduct.name} ({selectedProduct.sku})
+                                            </p>
+                                        )}
+                                    </div>
+                                    <label className="min-w-0">
+                                        Quantity
+                                        <input
+                                            type="number"
+                                            inputMode="numeric"
+                                            min="1"
+                                            step="1"
+                                            value={item.quantity}
+                                            onChange={(event) => updateItem(item.id, "quantity", event.target.value)}
+                                            disabled={submitting}
+                                            className={inputClass}
+                                        />
+                                    </label>
+                                    <label className="min-w-0">
+                                        Unit Cost
+                                        <input
+                                            type="number"
+                                            inputMode="decimal"
+                                            min="0"
+                                            step="0.01"
+                                            value={item.unitCost}
+                                            onChange={(event) => updateItem(item.id, "unitCost", event.target.value)}
+                                            disabled={submitting}
+                                            className={inputClass}
+                                        />
+                                    </label>
+                                    <div className="col-span-2 flex min-w-0 items-center justify-between gap-2 lg:contents">
+                                        <div className="min-w-0 lg:text-right">
                                             Total
-                                        </th>
-                                        <th className="px-4 py-3"></th>
-                                    </tr>
-                                </thead>
+                                            <p className="mt-1 wrap-anywhere font-semibold tabular-nums text-gray-900 lg:py-3">
+                                                {formatRwf(itemTotal)}
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove item ${index + 1}`}
+                                            onClick={() => removeItem(item.id)}
+                                            disabled={items.length === 1 || submitting}
+                                            className="flex size-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-40 lg:mt-6"
+                                        >
+                                            <Trash2 size={18} />
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                        <button
+                            type="button"
+                            onClick={addItem}
+                            disabled={loadingProducts || submitting}
+                            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 sm:w-auto"
+                        >
+                            <Plus size={16} />
+                            Add Item
+                        </button>
+                    </section>
 
-                                <tbody className="divide-y divide-gray-100">
-                                    {items.map((item) => {
-                                        const quantity =
-                                            Number(item.quantity) || 0;
-
-                                        const unitCost =
-                                            Number(item.unitCost) || 0;
-
-                                        const itemTotal =
-                                            quantity * unitCost;
-
-                                        return (
-                                            <tr key={item.id}>
-                                                <td className="px-4 py-3">
-                                                    <select
-                                                        value={item.productId}
-                                                        onChange={(event) =>
-                                                            handleProductChange(
-                                                                item.id,
-                                                                event.target.value
-                                                            )
-                                                        }
-                                                        disabled={
-                                                            loadingProducts ||
-                                                            submitting
-                                                        }
-                                                        className="w-full min-w-60 rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-gray-500"
-                                                    >
-                                                        <option value="">
-                                                            {loadingProducts
-                                                                ? "Loading products..."
-                                                                : "Select product"}
-                                                        </option>
-
-                                                        {products.map(
-                                                            (product) => (
-                                                                <option
-                                                                    key={
-                                                                        product.id
-                                                                    }
-                                                                    value={
-                                                                        product.id
-                                                                    }
-                                                                >
-                                                                    {product.name}{" "}
-                                                                    (
-                                                                    {
-                                                                        product.sku
-                                                                    }
-                                                                    )
-                                                                </option>
-                                                            )
-                                                        )}
-                                                    </select>
-                                                </td>
-
-                                                <td className="px-4 py-3">
-                                                    <input
-                                                        type="number"
-                                                        min="1"
-                                                        step="1"
-                                                        value={
-                                                            item.quantity
-                                                        }
-                                                        onChange={(
-                                                            event
-                                                        ) =>
-                                                            updateItem(
-                                                                item.id,
-                                                                "quantity",
-                                                                event.target
-                                                                    .value
-                                                            )
-                                                        }
-                                                        disabled={
-                                                            submitting
-                                                        }
-                                                        className="w-28 rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-gray-500"
-                                                    />
-                                                </td>
-
-                                                <td className="px-4 py-3">
-                                                    <input
-                                                        type="number"
-                                                        min="0"
-                                                        step="0.01"
-                                                        value={
-                                                            item.unitCost
-                                                        }
-                                                        onChange={(
-                                                            event
-                                                        ) =>
-                                                            updateItem(
-                                                                item.id,
-                                                                "unitCost",
-                                                                event.target
-                                                                    .value
-                                                            )
-                                                        }
-                                                        disabled={
-                                                            submitting
-                                                        }
-                                                        className="w-36 rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-gray-500"
-                                                    />
-                                                </td>
-
-                                                <td className="px-4 py-3 text-right font-medium text-gray-900">
-                                                    {formatRwf(
-                                                        itemTotal
-                                                    )}
-                                                </td>
-
-                                                <td className="px-4 py-3 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            removeItem(
-                                                                item.id
-                                                            )
-                                                        }
-                                                        disabled={
-                                                            items.length ===
-                                                                1 ||
-                                                            submitting
-                                                        }
-                                                        className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-                                                    >
-                                                        <Trash2
-                                                            size={17}
-                                                        />
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid gap-4 md:grid-cols-2">
                         <div>
                             <label className="mb-2 block text-sm font-medium text-gray-700">
                                 Payment Method
@@ -489,11 +382,12 @@ function CreatePurchaseModal({
                             <div className="grid grid-cols-2 gap-3">
                                 <button
                                     type="button"
+                                    aria-pressed={paymentMethod === "CASH"}
                                     onClick={() =>
                                         setPaymentMethod("CASH")
                                     }
                                     disabled={submitting}
-                                    className={`rounded-lg border px-4 py-3 text-sm font-medium ${
+                                    className={`rounded-lg border px-2 py-3 text-sm font-medium ${
                                         paymentMethod === "CASH"
                                             ? "border-gray-900 bg-gray-900 text-white"
                                             : "border-gray-300 text-gray-700 hover:bg-gray-50"
@@ -504,13 +398,14 @@ function CreatePurchaseModal({
 
                                 <button
                                     type="button"
+                                    aria-pressed={paymentMethod === "MTN_MOMO"}
                                     onClick={() =>
                                         setPaymentMethod(
                                             "MTN_MOMO"
                                         )
                                     }
                                     disabled={submitting}
-                                    className={`rounded-lg border px-4 py-3 text-sm font-medium ${
+                                    className={`rounded-lg border px-2 py-3 text-sm font-medium ${
                                         paymentMethod ===
                                         "MTN_MOMO"
                                             ? "border-yellow-500 bg-yellow-400 text-gray-900"
@@ -539,47 +434,44 @@ function CreatePurchaseModal({
                                 rows={3}
                                 disabled={submitting}
                                 placeholder="Optional purchase notes..."
-                                className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-gray-500"
+                                className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 text-base sm:text-sm outline-none focus:border-gray-500"
                             />
                         </div>
                     </div>
+                </div>
 
-                    <div className="flex items-center justify-between rounded-lg bg-gray-50 px-5 py-4">
-                        <span className="text-sm font-medium text-gray-600">
-                            Purchase Total
-                        </span>
-
-                        <span className="text-xl font-bold text-gray-900">
+                <footer className="shrink-0 space-y-2 border-t border-gray-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+                    {error && (
+                        <div role="alert" className="max-h-[15dvh] overflow-y-auto wrap-anywhere rounded-lg bg-red-50 p-2 text-sm text-red-700">
+                            {error}
+                        </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3">
+                        <span className="text-sm font-medium text-gray-600">Purchase Total</span>
+                        <output className="wrap-anywhere text-lg font-bold tabular-nums text-gray-900 sm:text-xl">
                             {formatRwf(totalAmount)}
-                        </span>
+                        </output>
                     </div>
-
-                    <div className="flex justify-end gap-3 border-t border-gray-200 pt-5">
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <button
                             type="button"
                             onClick={handleClose}
                             disabled={submitting}
-                            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                            className="min-h-11 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                         >
                             Cancel
                         </button>
-
                         <button
                             type="submit"
-                            disabled={
-                                submitting ||
-                                loadingProducts
-                            }
-                            className="rounded-lg bg-gray-900 px-5 py-2 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled={submitting || loadingProducts}
+                            className="min-h-11 rounded-lg bg-gray-900 px-5 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
                         >
-                            {submitting
-                                ? "Creating..."
-                                : "Create Purchase"}
+                            {submitting ? "Creating..." : "Create Purchase"}
                         </button>
                     </div>
-                </form>
-            </div>
-        </div>
+                </footer>
+            </form>
+        </ResponsiveModal>
     );
 }
 
