@@ -7,6 +7,7 @@ interface StatCardProps {
     value: string;
     icon: LucideIcon;
     description?: string;
+    positive?: boolean;
 }
 
 function StatCard({
@@ -14,18 +15,23 @@ function StatCard({
     value,
     icon: Icon,
     description,
+    positive,
 }: StatCardProps) {
+    const valueColor = positive === undefined
+        ? "text-gray-900"
+        : positive ? "text-emerald-600" : "text-red-600";
+
     return (
         <Card>
             <div className="flex min-w-0 items-start justify-between gap-2">
 
-                <div className="min-w-0 flex-1">
+                <div className="@container/stat min-w-0 flex-1">
 
                     <p className="text-xs text-gray-500 sm:text-sm">
                         {title}
                     </p>
 
-                    <p className="mt-2 wrap-anywhere text-lg font-bold tabular-nums text-gray-900 sm:text-xl lg:text-2xl">
+                    <p className={`mt-2 wrap-anywhere text-lg font-bold tabular-nums sm:@min-[11rem]/stat:text-xl lg:@min-[13rem]/stat:text-2xl ${valueColor}`}>
                         {value}
                     </p>
 
