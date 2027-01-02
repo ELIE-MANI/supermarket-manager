@@ -148,14 +148,14 @@ function OTPPage() {
         .padStart(2, "0");
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-10">
-            <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+        <div className="flex min-h-dvh flex-col items-center bg-gray-100 px-3 py-4 sm:px-4 sm:py-10">
+            <div className="my-auto w-full min-w-0 wrap-anywhere max-w-md rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:p-8">
                 <div className="text-center">
-                    <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-900">
+                    <div className="mx-auto mb-3 flex size-12 sm:mb-5 sm:size-14 items-center justify-center rounded-full bg-gray-100 text-gray-900">
                         <MailCheck size={28} />
                     </div>
 
-                    <h1 className="text-2xl font-bold text-gray-900">
+                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                         Verify your identity
                     </h1>
 
@@ -185,7 +185,7 @@ function OTPPage() {
 
                 <form
                     onSubmit={handleSubmit}
-                    className="mt-6 space-y-5"
+                    className="mt-5 space-y-4 sm:mt-6 sm:space-y-5"
                 >
                     <input
                         type="text"
@@ -207,7 +207,7 @@ function OTPPage() {
                             )
                         }
                         placeholder="000000"
-                        className="w-full rounded-lg border border-gray-300 px-4 py-4 text-center text-3xl font-semibold tracking-[0.5em] outline-none focus:border-gray-900"
+                        className="w-full min-w-0 scroll-my-4 rounded-lg border border-gray-300 px-2 py-3 text-center text-2xl font-semibold tracking-[0.3em] outline-none focus:border-gray-900 focus:ring-1 focus:ring-gray-900 sm:px-4 sm:py-4 sm:text-3xl sm:tracking-[0.5em]"
                     />
 
                     <p className="text-center text-sm text-gray-500">
@@ -224,7 +224,7 @@ function OTPPage() {
                             isSubmitting ||
                             isResending
                         }
-                        className="flex w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-gray-900 px-4 py-3 text-sm font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                         {isSubmitting && (
                             <LoaderCircle
@@ -239,7 +239,7 @@ function OTPPage() {
                     </button>
                 </form>
 
-                <div className="mt-6 text-center text-sm text-gray-500">
+                <div className="mt-5 flex flex-wrap items-center justify-center text-center text-sm text-gray-500">
                     Didn't receive a code?
 
                     <button
@@ -250,7 +250,7 @@ function OTPPage() {
                             isSubmitting
                         }
                         onClick={handleResend}
-                        className="ml-1 font-semibold text-gray-900 disabled:text-gray-400"
+                        className="min-h-11 px-2 font-semibold text-gray-900 disabled:text-gray-400"
                     >
                         {isResending
                             ? "Sending..."
@@ -270,7 +270,7 @@ function OTPPage() {
                             replace: true,
                         });
                     }}
-                    className="mx-auto mt-6 flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900"
+                    className="mx-auto mt-1 flex min-h-11 items-center gap-2 px-3 text-sm font-medium text-gray-600 hover:text-gray-900"
                 >
                     <ArrowLeft size={16} />
 
