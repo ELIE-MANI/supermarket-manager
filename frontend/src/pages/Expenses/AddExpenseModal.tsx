@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import ResponsiveModal from "../../components/ui/ResponsiveModal";
 
 import {
     createExpense,
@@ -81,44 +81,30 @@ export default function AddExpenseModal({
         }
     };
 
+    const controlClass = "min-h-11 w-full min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50 sm:text-sm";
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
-                <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <ResponsiveModal
+            open
+            title="Add Expense"
+            description="Record a business expense."
+            size="sm"
+            onClose={onClose}
+            busy={saving}
+        >
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:space-y-5 sm:p-6">
                     <div>
-                        <h2 className="text-lg font-semibold text-slate-900">
-                            Add Expense
-                        </h2>
-                        <p className="mt-1 text-sm text-slate-500">
-                            Record a business expense.
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                    >
-                        <X size={20} />
-                    </button>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-5 p-6">
-                    {error && (
-                        <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-                            {error}
-                        </div>
-                    )}
-
-                    <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="expense-category" className="mb-1.5 block text-sm font-medium text-slate-700">
                             Category
                         </label>
 
                         <select
+                            id="expense-category"
+                            disabled={saving}
                             value={category}
                             onChange={(event) => setCategory(event.target.value)}
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                            className={controlClass}
                         >
                             <option value="">Select category</option>
 
@@ -134,34 +120,39 @@ export default function AddExpenseModal({
                     </div>
 
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="expense-amount" className="mb-1.5 block text-sm font-medium text-slate-700">
                             Amount
                         </label>
 
                         <input
+                            id="expense-amount"
+                            disabled={saving}
                             type="number"
+                            inputMode="numeric"
                             min="1"
                             step="1"
                             value={amount}
                             onChange={(event) => setAmount(event.target.value)}
                             placeholder="e.g. 20000"
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                            className={controlClass}
                         />
                     </div>
 
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="expense-method" className="mb-1.5 block text-sm font-medium text-slate-700">
                             Payment Method
                         </label>
 
                         <select
+                            id="expense-method"
+                            disabled={saving}
                             value={paymentMethod}
                             onChange={(event) =>
                                 setPaymentMethod(
                                     event.target.value as ExpensePaymentMethod
                                 )
                             }
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                            className={controlClass}
                         >
                             <option value="CASH">Cash</option>
                             <option value="MTN_MOMO">MTN MoMo</option>
@@ -169,40 +160,51 @@ export default function AddExpenseModal({
                     </div>
 
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="expense-date" className="mb-1.5 block text-sm font-medium text-slate-700">
                             Expense Date
                         </label>
 
                         <input
+                            id="expense-date"
+                            disabled={saving}
                             type="date"
                             value={expenseDate}
                             onChange={(event) =>
                                 setExpenseDate(event.target.value)
                             }
-                            className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                            className={controlClass}
                         />
                     </div>
 
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                        <label htmlFor="expense-notes" className="mb-1.5 block text-sm font-medium text-slate-700">
                             Notes
                         </label>
 
                         <textarea
+                            id="expense-notes"
+                            disabled={saving}
                             value={notes}
                             onChange={(event) => setNotes(event.target.value)}
                             placeholder="Optional explanation..."
                             rows={3}
-                            className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+                            className={`resize-none ${controlClass}`}
                         />
                     </div>
+                </div>
 
-                    <div className="flex justify-end gap-3 border-t border-slate-200 pt-5">
+                <footer className="shrink-0 space-y-3 border-t border-slate-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+                    {error && (
+                        <div role="alert" className="max-h-[18dvh] overflow-y-auto wrap-anywhere rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                            {error}
+                        </div>
+                    )}
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={saving}
-                            className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                            className="min-h-11 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                         >
                             Cancel
                         </button>
@@ -210,13 +212,13 @@ export default function AddExpenseModal({
                         <button
                             type="submit"
                             disabled={saving}
-                            className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="min-h-11 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {saving ? "Saving..." : "Save Expense"}
                         </button>
                     </div>
-                </form>
-            </div>
-        </div>
+                </footer>
+            </form>
+        </ResponsiveModal>
     );
 }
