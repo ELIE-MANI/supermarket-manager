@@ -1,5 +1,6 @@
 import { useState } from "react";
 import ResponsiveModal from "../../components/ui/ResponsiveModal";
+import { formatDateForInput } from "../../utils/format";
 
 import {
     createExpense,
@@ -33,7 +34,7 @@ export default function AddExpenseModal({
     const [paymentMethod, setPaymentMethod] =
         useState<ExpensePaymentMethod>("CASH");
     const [expenseDate, setExpenseDate] = useState(
-        new Date().toISOString().split("T")[0]
+        () => formatDateForInput(new Date())
     );
     const [notes, setNotes] = useState("");
 

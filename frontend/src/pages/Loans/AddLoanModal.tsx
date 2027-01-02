@@ -1,5 +1,6 @@
 import { useState } from "react";
 import ResponsiveModal from "../../components/ui/ResponsiveModal";
+import { formatDateForInput } from "../../utils/format";
 
 import {
     createLoan,
@@ -21,7 +22,7 @@ export default function AddLoanModal({
         useState<LoanReceivingMethod>("CASH");
 
     const [loanDate, setLoanDate] = useState(
-        new Date().toISOString().split("T")[0]
+        () => formatDateForInput(new Date())
     );
 
     const [dueDate, setDueDate] = useState("");

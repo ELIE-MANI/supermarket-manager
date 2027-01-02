@@ -30,7 +30,7 @@ import {
 } from "../../api/reports.api";
 
 import type { DateRange } from "../../types/date-range";
-import { formatRwf } from "../../utils/format";
+import { formatDateForInput, formatRwf } from "../../utils/format";
 import Card from "../../components/ui/Card";
 import StatCard from "../../components/ui/StatCard";
 import ReportRecords from "./ReportRecords";
@@ -78,20 +78,14 @@ const tabs: {
     },
 ];
 
-function getToday(): string {
-    return new Date().toISOString().slice(0, 10);
-}
+function getInitialDateRange(): DateRange {
+    const today = new Date();
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-function getMonthStart(): string {
-    const date = new Date();
-
-    return new Date(
-        date.getFullYear(),
-        date.getMonth(),
-        1
-    )
-        .toISOString()
-        .slice(0, 10);
+    return {
+        startDate: formatDateForInput(monthStart),
+        endDate: formatDateForInput(today),
+    };
 }
 
 function formatDate(date: string): string {
@@ -136,11 +130,7 @@ function ReportsPage() {
     const [activeTab, setActiveTab] =
         useState<ReportTab>("summary");
 
-    const [dateRange, setDateRange] =
-        useState<DateRange>({
-            startDate: getMonthStart(),
-            endDate: getToday(),
-        });
+    const [dateRange, setDateRange] = useState<DateRange>(getInitialDateRange);
 
     const [summary, setSummary] =
         useState<ReportSummary | null>(null);
@@ -865,6 +855,8 @@ function StockReportView({
 }: {
     report: StockReport;
 }) {
+    const { potentialGrossProfit } = report.summary;
+
     return (
         <div className="min-w-0 space-y-4 sm:space-y-6">
             <SectionTitle
@@ -909,11 +901,9 @@ function StockReportView({
             <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
                 <StatCard
                     title="Potential Gross Profit"
-                    value={formatRwf(
-                        report.summary.potentialGrossProfit
-                    )}
+                    value={formatRwf(potentialGrossProfit)}
                     icon={TrendingUp}
-                    positive
+                    positive={potentialGrossProfit === 0 ? undefined : potentialGrossProfit > 0}
                 />
 
                 <StatCard
