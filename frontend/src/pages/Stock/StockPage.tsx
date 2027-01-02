@@ -17,6 +17,11 @@ import StatCard from "../../components/ui/StatCard";
 import { formatRwf } from "../../utils/format";
 import AdjustStockModal from "../../components/stock/AdjustStockModal";
 import StockHistoryModal from "../../components/stock/StockHistoryModal";
+import {
+    MobileRecord,
+    RecordField,
+} from "../../components/ui/MobileRecord";
+
 
 type StockFilter =
     | "ALL"
@@ -214,11 +219,11 @@ function handleViewHistory(product: StockItem) {
 }
 
     return (
-        <div className="space-y-6">
+          <div className="min-w-0 space-y-4 sm:space-y-6">
             {/* Page Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
+                    <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
                         Stock
                     </h1>
 
@@ -229,7 +234,7 @@ function handleViewHistory(product: StockItem) {
             </div>
 
             {/* Summary */}
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-5">
                 <StatCard
                     title="Total Products"
                     value={String(summary.totalProducts)}
@@ -273,7 +278,7 @@ function handleViewHistory(product: StockItem) {
                 </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+           <div className="grid min-w-0 grid-cols-1 gap-3 min-[400px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
                 <StatCard
                     title="Products to Restock"
                     value={String(restockSummary.productsToRestock)}
@@ -296,87 +301,92 @@ function handleViewHistory(product: StockItem) {
 
             {/* Inventory */}
             <Card>
-                <div className="flex flex-col gap-4 border-b border-gray-200 pb-5 lg:flex-row lg:items-center lg:justify-between">
-                    <div>
-                        <h2 className="text-lg font-semibold text-gray-900">
-                            Inventory
-                        </h2>
+              <div className="flex min-w-0 flex-col gap-4 border-b border-gray-200 pb-4 2xl:flex-row 2xl:items-center 2xl:justify-between">
+    <div className="min-w-0">
+        <h2 className="text-lg font-semibold text-gray-900">
+            Inventory
+        </h2>
 
-                        <p className="mt-1 text-sm text-gray-500">
-                            Current stock levels for all active products.
-                        </p>
-                    </div>
+        <p className="mt-1 text-sm text-gray-500">
+            Current stock levels for all active products.
+        </p>
+    </div>
 
-                    <div className="flex flex-col gap-3 sm:flex-row">
-                        <div className="relative">
-                            <Search
-                                size={18}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 2xl:flex 2xl:items-center">
 
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                                placeholder="Search products..."
-                                className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-gray-500 sm:w-64"
-                            />
-                        </div>
+        {/* Search */}
+        <div className="relative min-w-0 sm:col-span-2">
+            <Search
+                size={18}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
 
-                        <div className="relative">
-                            <SlidersHorizontal
-                                size={17}
-                                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                            />
+            <input
+                type="search"
+                value={search}
+                onChange={(event) =>
+                    setSearch(event.target.value)
+                }
+                placeholder="Search products..."
+                aria-label="Search stock products"
+                className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-base outline-none focus:border-gray-500 sm:text-sm 2xl:w-64"
+            />
+        </div>
 
-                            <select
-                                value={filter}
-                                onChange={(event) =>
-                                    setFilter(
-                                        event.target.value as StockFilter
-                                    )
-                                }
-                                className="appearance-none rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-8 text-sm outline-none focus:border-gray-500"
-                            >
-                                <option value="ALL">
-                                    All Stock
-                                </option>
-                                <option value="IN_STOCK">
-                                    In Stock
-                                </option>
-                                <option value="LOW_STOCK">
-                                    Low Stock
-                                </option>
-                                <option value="OUT_OF_STOCK">
-                                    Out of Stock
-                                </option>
-                            </select>
-                        </div>
-                        <div className="relative">
-                        <select
-                            value={sort}
-                            onChange={(event) =>
-                                setSort(event.target.value as StockSort)
-                            }
-                            className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-gray-500"
-                            aria-label="Sort inventory"
-                        >
-                            <option value="DEFAULT">Default order</option>
-                            <option value="OUT_OF_STOCK_FIRST">
-                                Out of stock first
-                            </option>
-                            <option value="LOWEST_STOCK_FIRST">
-                                Lowest stock first
-                            </option>
-                            <option value="HIGHEST_STOCK_FIRST">
-                                Highest stock first
-                            </option>
-                        </select>
-                    </div>
-                    </div>
-                </div>
+        {/* Stock Status */}
+        <div className="relative min-w-0">
+            <SlidersHorizontal
+                size={17}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
+
+            <select
+                value={filter}
+                onChange={(event) =>
+                    setFilter(event.target.value as StockFilter)
+                }
+                aria-label="Filter stock status"
+                className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white py-2.5 pl-9 pr-3 text-base outline-none focus:border-gray-500 sm:text-sm"
+            >
+                <option value="ALL">All Stock</option>
+                <option value="IN_STOCK">In Stock</option>
+                <option value="LOW_STOCK">Low Stock</option>
+                <option value="OUT_OF_STOCK">
+                    Out of Stock
+                </option>
+            </select>
+        </div>
+
+        {/* Sort Inventory */}
+        <div className="min-w-0">
+            <select
+                value={sort}
+                onChange={(event) =>
+                    setSort(event.target.value as StockSort)
+                }
+                aria-label="Sort inventory"
+                className="min-h-11 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-gray-500 sm:text-sm"
+            >
+                <option value="DEFAULT">
+                    Default order
+                </option>
+
+                <option value="OUT_OF_STOCK_FIRST">
+                    Out of stock first
+                </option>
+
+                <option value="LOWEST_STOCK_FIRST">
+                    Lowest stock first
+                </option>
+
+                <option value="HIGHEST_STOCK_FIRST">
+                    Highest stock first
+                </option>
+            </select>
+        </div>
+
+    </div>
+</div>
 
                 {error && (
                     <div className="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -390,11 +400,145 @@ function handleViewHistory(product: StockItem) {
                             Loading stock...
                         </p>
                     </div>
-    ) : (
-        <div className="mt-5 overflow-x-auto">
-            <table className="min-w-225 w-full ">
+                ) : (
+    <>
+
+        {/* Mobile and tablet inventory */}
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:hidden">
+
+            {filteredStock.length === 0 ? (
+                <div className="col-span-full py-10 text-center">
+                    <Package
+                        size={32}
+                        className="mx-auto text-gray-400"
+                    />
+
+                    <p className="mt-3 text-sm text-gray-500">
+                        No stock items found.
+                    </p>
+                </div>
+            ) : (
+                filteredStock.map((item) => {
+                    const reorderQuantity =
+                        getSuggestedReorderQuantity(item);
+
+                    return (
+                        <MobileRecord key={item.productId}>
+
+                            {/* Product information */}
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+
+                                <div className="min-w-0 flex-1">
+                                    <p className="wrap-anywhere font-semibold text-gray-900">
+                                        {item.productName}
+                                    </p>
+
+                                    <p className="mt-1 wrap-anywhere text-xs text-gray-500">
+                                        SKU: {item.sku}
+                                    </p>
+                                </div>
+
+                                <span
+                                    className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClasses(
+                                        item.status
+                                    )}`}
+                                >
+                                    {getStatusLabel(item.status)}
+                                </span>
+
+                            </div>
+
+                            {/* Inventory information */}
+                            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-gray-100 pt-3">
+
+                                <RecordField
+                                    label="Current Stock"
+                                    value={`${item.currentStock} units`}
+                                />
+
+                                <RecordField
+                                    label="Minimum Stock"
+                                    value={`${item.minimumStock} units`}
+                                />
+
+                                <RecordField
+                                    label="Buying Price"
+                                    value={formatRwf(item.buyingPrice)}
+                                />
+
+                                <RecordField
+                                    label="Selling Price"
+                                    value={formatRwf(item.sellingPrice)}
+                                />
+
+                                <RecordField
+                                    label="Stock Value"
+                                    value={formatRwf(item.stockValue)}
+                                />
+
+                                <RecordField
+                                    label="Suggested Reorder"
+                                    value={
+                                        reorderQuantity > 0 ? (
+                                            <span className="text-amber-700">
+                                                {reorderQuantity} units
+                                            </span>
+                                        ) : (
+                                            <span className="text-gray-400">
+                                                —
+                                            </span>
+                                        )
+                                    }
+                                />
+
+                            </dl>
+
+                            {/* Product actions */}
+                            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
+
+                                {reorderQuantity > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRestock(item)}
+                                        className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
+                                    >
+                                        <ShoppingCart size={16} />
+                                        Restock
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={() => handleAdjustStock(item)}
+                                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                    aria-label={`Adjust stock for ${item.productName}`}
+                                >
+                                    Adjust
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => handleViewHistory(item)}
+                                    className="inline-flex min-h-11 items-center justify-center rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                    aria-label={`View stock history for ${item.productName}`}
+                                >
+                                    History
+                                </button>
+
+                            </div>
+
+                        </MobileRecord>
+                    );
+                })
+            )}
+
+        </div>
+
+        {/* Desktop inventory table */}
+        <div className="mt-5 hidden min-w-0 overflow-x-auto xl:block">
+            <table className="w-full min-w-225 text-left text-sm">
                 <thead>
-                    <tr className="border-b border-gray-200 text-left align-center">
+                <tr className="border-b border-gray-200 text-left align-middle">
                         <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
                             Product
                         </th>
@@ -541,9 +685,10 @@ function handleViewHistory(product: StockItem) {
                         </tr>
                     )}
                 </tbody>
-            </table>
+                  </table>
         </div>
-    )}
+    </>
+)}
             </Card>
             <AdjustStockModal
             open={adjustStockOpen}
